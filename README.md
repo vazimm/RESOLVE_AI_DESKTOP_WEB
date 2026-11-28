@@ -162,17 +162,18 @@ O comando `npm run format` pode ser utilizado para padronizar o código antes do
 
 ## Estado da implementação
 
-Na auditoria de **24/11/2026**, foram documentados os seguintes resultados:
+Na auditoria de **28/11/2026**, foram documentados os seguintes resultados:
 
 | Verificação | Resultado registrado |
 | --- | --- |
 | TypeScript | Sem erros |
-| Lint | Sem violações |
-| Testes | 16 testes aprovados em 3 suítes |
-| Cobertura de instruções (*statements*) | 40,47% |
-| Cobertura de ramificações (*branches*) | 25% |
-| Cobertura de funções | 41,66% |
-| Cobertura de linhas | 41,02% |
+| Oxlint | Sem erros |
+| ESlint | Sem erros |
+| Testes | 156 testes aprovados em 11 suítes |
+| Cobertura de instruções (*statements*) | 85,86% |
+| Cobertura de ramificações (*branches*) | 79.95% |
+| Cobertura de funções | 80.00% |
+| Cobertura de linhas | 85,89% |
 | Build | Concluído |
 
 Os resultados refletem as últimas validações registradas no ambiente de desenvolvimento, incluindo a configuração atual do Jest. Não garantem o estado do repositório após alterações posteriores. Os percentuais de cobertura podem variar conforme a implementação e os arquivos incluídos na medição.
