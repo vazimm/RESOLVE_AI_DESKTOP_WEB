@@ -1,10 +1,13 @@
+import tseslint from 'typescript-eslint';
+
 export default [
   {
-    ignores: ['dist', 'node_modules', 'build', '.vite'],
+    ignores: ['dist', 'node_modules', 'build', '.vite', 'coverage'],
   },
   {
     files: ['**/*.ts', '**/*.tsx'],
     languageOptions: {
+      parser: tseslint.parser,
       ecmaVersion: 2020,
       sourceType: 'module',
       parserOptions: {
@@ -13,10 +16,13 @@ export default [
         },
       },
     },
+    plugins: {
+      '@typescript-eslint': tseslint.plugin,
+    },
     rules: {
       'no-console': ['warn', { allow: ['warn', 'error'] }],
       'no-unused-vars': 'off',
-      'no-explicit-any': 'warn',
+      '@typescript-eslint/no-explicit-any': 'warn',
     },
   },
 ];

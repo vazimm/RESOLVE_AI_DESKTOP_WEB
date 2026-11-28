@@ -1,0 +1,30 @@
+.status-badge {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 140px;
+  background: #e8f0ff;
+  border-radius: 5px;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.status-badge--analise_pendente {
+  color: #a67c00;
+}
+
+.status-badge--em_analise {
+  color: #c65d00;
+}
+
+.status-badge--em_atendimento {
+  color: #7c3aed;
+}
+
+.status-badge--concluido {
+  color: #16803c;
+}
+
+.status-badge--cancelado {
+  color: #c62828;
+}

@@ -1,11 +1,13 @@
-import { QueryProvider } from '@/app/providers';
+import { AuthProvider, OccurrenceProvider } from '@/app/providers';
 import { Router } from '@/app/router';
 
 function App() {
   return (
-    <QueryProvider>
-      <Router />
-    </QueryProvider>
+    <AuthProvider>
+      <OccurrenceProvider>
+        <Router />
+      </OccurrenceProvider>
+    </AuthProvider>
   );
 }
 

@@ -1,0 +1,136 @@
+import { useNavigate } from 'react-router-dom';
+import { useOccurrence } from '@/app/providers';
+import { statusLabels } from '@/utils/statusTransitions';
+import { getOccurrenceStats } from '../occurrenceStats';
+import '@/styles/admin.css';
+
+export default function Reports() {
+  const navigate = useNavigate();
+  const { occurrences } = useOccurrence();
+
+  const stats = getOccurrenceStats(occurrences);
+  const recentOccurrences = [...occurrences]
+    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+    .slice(0, 10);
+
+  return (
+    <div className="admin-container">
+      <header className="admin-header">
+        <div>
+          <h1>Relatórios</h1>
+          <p>Visão consolidada dos atendimentos e resultados.</p>
+        </div>
+        <button
+          className="btn btn-secondary"
+          onClick={() => navigate('/admin/dashboard')}
+        >
+          ← Voltar
+        </button>
+      </header>
+
+      <div className="reports-grid">
+        {/* Overview */}
+        <div className="report-card">
+          <h3>Visão Geral</h3>
+          <div className="report-row">
+            <span>Total de Ocorrências:</span>
+            <strong>{stats.total}</strong>
+          </div>
+          <div className="report-row">
+            <span>Taxa de Conclusão:</span>
+            <strong>{stats.completionRate}%</strong>
+          </div>
+          <div className="report-row">
+            <span>Avaliações Registradas:</span>
+            <strong>{stats.evaluated}</strong>
+          </div>
+          <div className="report-row">
+            <span>Média de Avaliação:</span>
+            <strong>{stats.averageRating} / 5.0</strong>
+          </div>
+        </div>
+
+        {/* By Status */}
+        <div className="report-card">
+          <h3>Distribuição por Status</h3>
+          <div className="report-row">
+            <span>Análise Pendente:</span>
+            <strong>{stats.byStatus.analise_pendente}</strong>
+          </div>
+          <div className="report-row">
+            <span>Em Análise:</span>
+            <strong>{stats.byStatus.em_analise}</strong>
+          </div>
+          <div className="report-row">
+            <span>Em Atendimento:</span>
+            <strong>{stats.byStatus.em_atendimento}</strong>
+          </div>
+          <div className="report-row">
+            <span>Concluídas:</span>
+            <strong style={{ color: '#27AE60' }}>
+              {stats.byStatus.concluido}
+            </strong>
+          </div>
+          <div className="report-row">
+            <span>Canceladas:</span>
+            <strong style={{ color: '#E74C3C' }}>
+              {stats.byStatus.cancelado}
+            </strong>
+          </div>
+        </div>
+
+        {/* By Priority */}
+        <div className="report-card">
+          <h3>Distribuição por Prioridade</h3>
+          <div className="report-row">
+            <span>Baixa:</span>
+            <strong>{stats.byPriority.baixa}</strong>
+          </div>
+          <div className="report-row">
+            <span>Média:</span>
+            <strong>{stats.byPriority.media}</strong>
+          </div>
+          <div className="report-row">
+            <span>Alta:</span>
+            <strong>{stats.byPriority.alta}</strong>
+          </div>
+          <div className="report-row">
+            <span>Crítica:</span>
+            <strong style={{ color: '#E74C3C' }}>
+              {stats.byPriority.critica}
+            </strong>
+          </div>
+        </div>
+
+        {/* Summary Table */}
+        <div className="report-card full-width">
+          <h3>Resumo de Ocorrências Recentes</h3>
+          <table style={{ width: '100%', marginTop: '12px' }}>
+            <thead>
+              <tr>
+                <th style={{ textAlign: 'left' }}>ID</th>
+                <th style={{ textAlign: 'left' }}>Título</th>
+                <th style={{ textAlign: 'left' }}>Prioridade</th>
+                <th style={{ textAlign: 'left' }}>Status</th>
+                <th style={{ textAlign: 'center' }}>Avaliação</th>
+              </tr>
+            </thead>
+            <tbody>
+              {recentOccurrences.map((o) => (
+                <tr key={o.id} style={{ borderTop: '1px solid #ECF0F1' }}>
+                  <td>#{o.id}</td>
+                  <td>{o.title.substring(0, 30)}</td>
+                  <td>{o.priority}</td>
+                  <td>{statusLabels[o.status]}</td>
+                  <td style={{ textAlign: 'center' }}>
+                    {o.rating !== undefined ? `${o.rating}★` : '—'}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}

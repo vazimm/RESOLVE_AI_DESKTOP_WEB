@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "typecheck": "tsc --noEmit",
+    "lint:eslint": "eslint .",
+    "typecheck": "tsc --noEmit --project tsconfig.app.json",
+    "typecheck:test": "tsc --noEmit --project tsconfig.jest.json",
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\"",
     "test": "jest",
     "test:watch": "jest --watch",
@@ -41,6 +43,7 @@
     "prettier": "^3.10.1",
     "ts-jest": "^29.4.15",
     "typescript": "^5.9.3",
+    "typescript-eslint": "^8.74.0",
     "vite": "^8.3.6"
   }
 }

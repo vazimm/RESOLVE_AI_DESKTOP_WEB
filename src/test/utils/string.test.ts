@@ -1,4 +1,4 @@
-import { capitalize, isEmpty, formatDate } from './string';
+import { capitalize, isEmpty, formatDate } from '@/utils/string';
 
 describe('String Utilities', () => {
   describe('capitalize', () => {

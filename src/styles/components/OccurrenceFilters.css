@@ -1,0 +1,19 @@
+.occurrence-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.occurrence-filters input,
+.occurrence-filters select {
+  min-height: 38px;
+  max-width: 100%;
+  padding: 8px;
+  border: 1px solid #d5deeb;
+  border-radius: 6px;
+  background: #f1f4f9;
+  color: #263954;
+}
+.occurrence-filters-status-label {
+  font-weight: bold;
+}

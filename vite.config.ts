@@ -1,8 +1,14 @@
 import react from '@vitejs/plugin-react';
+import { randomUUID } from 'node:crypto';
 import { defineConfig } from 'vite';
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   plugins: [react()],
+  define: {
+    __DEV_SERVER_SESSION_ID__: JSON.stringify(
+      command === 'serve' ? randomUUID() : null
+    ),
+  },
   resolve: {
     alias: {
       '@': new URL('./src', import.meta.url).pathname,
@@ -12,4 +18,4 @@ export default defineConfig({
     port: 5173,
     open: true,
   },
-});
+}));

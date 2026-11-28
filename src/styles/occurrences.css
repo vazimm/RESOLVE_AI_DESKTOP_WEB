@@ -1,0 +1,80 @@
+.occurrences-grid,
+.occurrences-list {
+  display: grid;
+  gap: 16px;
+}
+.occurrence-card {
+  background: #fff;
+  border-radius: 12px;
+  padding: 18px;
+}
+.occurrence-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: flex-start;
+}
+.occurrence-header h3 {
+  font-size: 16px;
+}
+.occurrence-info {
+  margin: 12px 0;
+  color: #788aa3;
+  font-size: 13px;
+}
+.occurrence-info .description {
+  margin-bottom: 10px;
+}
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.occurrence-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.occurrence-actions .btn-secondary {
+  background: #2459ed;
+  color: #fff;
+  border-color: #2459ed;
+}
+.occurrence-actions .btn-secondary:hover:not(:disabled) {
+  background: #1948ce;
+  border-color: #1948ce;
+}
+.rating-star:hover:not(:disabled) {
+  transform: scale(1.15);
+}
+.occurrences-grid .card {
+  margin: 0;
+}
+.new-occurrence-form,
+.occurrence-details {
+  width: 100%;
+}
+.new-occurrence-form {
+  padding: 30px;
+}
+.occurrence-details {
+  display: grid;
+  gap: 20px;
+}
+.occurrence-photo {
+  display: block;
+  max-width: 100%;
+  max-height: 360px;
+  margin-top: 16px;
+}
+.empty-state {
+  background: #fff;
+  border-radius: 12px;
+  padding: 40px;
+  text-align: center;
+}
+.empty-state p {
+  margin-bottom: 18px;
+  color: #788aa3;
+}

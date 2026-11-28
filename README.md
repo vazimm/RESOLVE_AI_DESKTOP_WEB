@@ -55,7 +55,9 @@ Ajuste `VITE_API_URL` para o endereço da API utilizada no ambiente. O arquivo `
 | `npm run build` | Gerar build de produção |
 | `npm run preview` | Visualizar o build localmente |
 | `npm run typecheck` | Verificar tipos TypeScript |
-| `npm run lint` | Executar análise estática |
+| `npm run typecheck:test` | Verificar tipos dos testes e seu código de apoio |
+| `npm run lint` | Executar análise estática com Oxlint |
+| `npm run lint:eslint` | Executar análise estática com ESLint |
 | `npm run format` | Formatar o código com Prettier |
 | `npm test` | Executar os testes |
 | `npm run test:watch` | Executar testes em modo de observação |
@@ -72,7 +74,6 @@ src/
 ├── components/ui/            # Componentes de interface reutilizáveis 
 ├── features/
 │   ├── auth/                 # Autenticação 
-│   ├── dashboard/pages/      # Página inicial
 │   ├── occurrences/          # Ocorrências 
 │   ├── history/              # Histórico 
 │   ├── reports/              # Relatórios 
@@ -81,10 +82,10 @@ src/
 ├── interfaces/               # Interfaces TypeScript 
 ├── schemas/                  # Esquemas Zod 
 ├── services/api/             # Cliente Axios
-├── styles/                   # Estilos globais
-├── tests/                    # Configuração e mocks dos testes
+├── styles/                   # Estilos globais e de componentes
+├── test/                     # Testes, configuração e mocks compartilhados
 ├── types/                    # Tipos compartilhados 
-├── utils/                    # Utilitários e testes
+├── utils/                    # Utilitários
 ├── App.tsx                   # Componente raiz
 └── main.tsx                  # Entrada da aplicação
 ```
@@ -98,25 +99,39 @@ O projeto utiliza `strict`, alvo ES2023, JSX `react-jsx` e o alias `@/*` para `s
 
 ### Roteamento
 
-O roteador fica em `src/app/router/Router.tsx`. A rota `/` apresenta a página `Home`, atualmente a interface inicial do projeto.
+O roteador fica em `src/app/router/Router.tsx`. A rota `/` redireciona visitantes para `/login`, usuários para `/app/occurrences` e administradores para `/admin/dashboard`. Login e cadastro são públicos; as demais rotas verificam o perfil e utilizam o layout autenticado.
+
+### Dados e autenticação simulados
+
+Não há backend nesta etapa. A sessão, os usuários cadastrados e as ocorrências são mantidos no `localStorage` do navegador. O logout remove somente a sessão. O login é uma simulação por e-mail: o formulário exige senha com pelo menos seis caracteres, mas não a verifica nem armazena. Qualquer senha que satisfaça essa validação permite acessar um e-mail cadastrado; o mecanismo não oferece segurança para dados reais.
+
+No desenvolvimento, cada execução do Vite tem um identificador próprio. Ao abrir ou recarregar a aplicação após iniciar um novo servidor, as chaves locais do Resolve Aí (ocorrências, usuários, sessão e `auth_token`) são removidas e os dados simulados retornam ao estado inicial. Recarregamentos durante a mesma execução preservam os dados. O servidor não apaga dados enquanto o navegador está fechado: a limpeza ocorre na próxima abertura da aplicação. Essa regra não se aplica ao build de produção e não remove outras chaves da origem.
+
+As ocorrências são validadas ao carregar e salvar. Datas conhecidas são armazenadas em ISO 8601 e restauradas como `Date`, sem converter outros textos. Dados antigos em `metadata` e `solution` são preservados e usados como alternativa quando os campos principais estão ausentes. Se houver valores diferentes, os campos principais prevalecem e os valores antigos são mantidos. O responsável atual é identificado por `responsableId`. Dados inválidos não são apagados nem substituídos por mocks: a aplicação informa o erro. Uma falha de gravação impede que a alteração seja confirmada no estado.
+
+Usuários podem criar ocorrências, anexar uma foto opcional e registrar comentários nos detalhes. Fotos são armazenadas localmente como dados de imagem; o limite de espaço depende do navegador e falhas são exibidas no formulário. O Histórico permite buscar e filtrar ocorrências e avaliar uma única vez as concluídas. Comentários e avaliações ficam associados à ocorrência e persistem entre recarregamentos.
+
+Administradores podem consultar indicadores e relatórios calculados a partir das ocorrências compartilhadas e abrir o atendimento de cada registro. O salvamento registra alterações efetivas de responsável, status e solução no histórico; cancelamentos exigem motivo e ocorrências finalizadas ficam em modo somente leitura. Os dados e atendimentos continuam sendo simulações locais.
+
+A persistência é local ao navegador e não sincroniza alterações concorrentes entre abas ou dispositivos. A integração futura exige autenticação, autorização e persistência reais no servidor.
 
 ### TanStack Query
 
-O `QueryProvider` fica em `src/app/providers/QueryProvider.tsx`, com cliente definido em `queryClient.ts`. A configuração documentada na inicialização utiliza `staleTime` de cinco minutos, `gcTime` de dez minutos e uma nova tentativa (`retry: 1`) em caso de falha.
+O `QueryProvider` e o cliente da fundação permanecem no projeto para uso futuro; o fluxo simulado atual utiliza Context API.
 
 ### Axios
 
-O cliente HTTP fica em `src/services/api/client.ts`, utiliza `VITE_API_URL` como URL base e tem timeout documentado de dez segundos. A configuração inicial inclui interceptadores de requisição e resposta, leitura de token do `localStorage` e tratamento de respostas HTTP 401. A integração com os endpoints reais ainda é uma etapa futura.
+O cliente HTTP fica em `src/services/api/client.ts`, utiliza `VITE_API_URL` como URL base e tem timeout documentado de dez segundos. A configuração inicial inclui interceptadores de requisição e resposta. O fluxo simulado atual não utiliza esse cliente; a integração com endpoints reais é uma etapa futura.
 
 ## Testes e desenvolvimento com TDD
 
 O fluxo adotado é **Red → Green → Refactor**: escrever um teste que falhe, implementar o comportamento esperado e refatorar preservando os testes.
 
-A infraestrutura utiliza Jest com `jsdom`, `ts-jest`, alias de importação e inicialização em `src/tests/setup.ts`. Os testes de interface utilizam React Testing Library. Exemplos já documentados no projeto:
+A infraestrutura utiliza Jest com `jsdom`, `ts-jest`, alias de importação e inicialização em `src/test/setup.ts`. Os testes de interface utilizam React Testing Library. Exemplos já documentados no projeto:
 
-- `src/utils/string.test.ts`: funções utilitárias.
-- `src/features/dashboard/pages/Home.test.tsx`: renderização da página inicial.
-- `src/App.test.tsx`: integração básica do componente raiz com os providers e o roteador, com mocks.
+- `src/test/utils/string.test.ts`: funções utilitárias.
+- `src/test/app/router/authRouting.test.tsx`: login, redirecionamentos e proteção por perfil.
+- `src/test/utils/storageUtils.test.ts`: validação e compatibilidade da persistência de ocorrências.
 
 Para trabalhar com testes em execução contínua:
 
@@ -136,6 +151,7 @@ npm run test:coverage
 
 ```bash
 npm run typecheck
+npm run typecheck:test
 npm run lint
 npm test
 npm run test:coverage
@@ -161,18 +177,18 @@ Na auditoria de **24/11/2026**, foram documentados os seguintes resultados:
 
 Os resultados refletem as últimas validações registradas no ambiente de desenvolvimento, incluindo a configuração atual do Jest. Não garantem o estado do repositório após alterações posteriores. Os percentuais de cobertura podem variar conforme a implementação e os arquivos incluídos na medição.
 
-### Disponível na base inicial
+### Estado atual
 
-- Página `Home` associada à rota `/`.
-- Configuração de React Router, TanStack Query e Axios.
+- Rotas protegidas e autenticação simulada com persistência local.
+- Dados de ocorrências centralizados em Context API e `localStorage`.
 - Configuração de TypeScript, formatação, análise estática e testes.
-- Exemplos de testes unitários, de componentes e do componente raiz.
+- Os fluxos USER de criação, detalhes, comentários, histórico e avaliação usam dados simulados.
+- Fluxos ADMIN de gerenciamento, atendimento, indicadores e relatórios usam dados simulados.
+- Ajustes de fidelidade visual permanecem pendentes.
 
 ### Próximas etapas
 
-- Implementar autenticação e login.
-- Desenvolver cadastro e listagem de ocorrências.
-- Expandir o dashboard e implementar histórico, relatórios e perfil.
+- Concluir perfil e ajustes visuais conforme o planejamento.
 - Integrar os serviços aos endpoints reais do backend.
 - Criar componentes reutilizáveis e ampliar os testes.
 - Reavaliar e aumentar gradualmente a cobertura mínima.
