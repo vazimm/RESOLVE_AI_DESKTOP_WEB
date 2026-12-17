@@ -2,14 +2,14 @@ import type { User } from '@/interfaces';
 
 export const mockUsers: User[] = [
   {
-    id: 'user-001',
+    id: 1,
     name: 'João Silva',
     email: 'joao@example.com',
     role: 'user',
     createdAt: new Date('2024-01-15'),
   },
   {
-    id: 'admin-001',
+    id: 2,
     name: 'Maria Santos',
     email: 'maria@example.com',
     role: 'admin',
@@ -17,7 +17,7 @@ export const mockUsers: User[] = [
   },
 ];
 
-export function getUserById(id: string): User | undefined {
+export function getUserById(id: number): User | undefined {
   return mockUsers.find((u) => u.id === id);
 }
 

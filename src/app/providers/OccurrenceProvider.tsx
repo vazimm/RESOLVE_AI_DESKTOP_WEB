@@ -10,10 +10,11 @@ import {
   commentSchema,
   createOccurrenceSchema,
   evaluationSchema,
+  prioritySchema,
   updateOccurrenceSchema,
 } from '@/schemas';
 import { mockInitialOccurrences } from '@/test/mocks/occurrences';
-import type { NewOccurrenceData } from '@/types';
+import type { NewOccurrenceData, Priority } from '@/types';
 import {
   createAssigneeAssignedEvent,
   createAssigneeChangedEvent,
@@ -23,7 +24,6 @@ import {
   createPriorityChangeEvent,
   createSolutionUpdatedEvent,
   createStatusChangeEvent,
-  generateOccurrenceId,
 } from '@/utils/eventFactory';
 import { canEvaluateOccurrence } from '@/utils/occurrenceRules';
 import {
@@ -35,9 +35,10 @@ import {
   isStatusFinal,
   statusLabels,
 } from '@/utils/statusTransitions';
-import { OccurrenceStorage } from '@/utils/storageUtils';
+import { OccurrenceStorage, withLocalDataLock } from '@/utils/storageUtils';
+import { UserStorage } from '@/utils/userStorage';
 import type { ReactNode } from 'react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { OccurrenceContext } from './occurrenceContext';
 import { useAuth } from './authContext';
 
@@ -46,7 +47,8 @@ export function OccurrenceProvider({ children }: { children: ReactNode }) {
   const [initial] = useState(() => {
     try {
       return {
-        occurrences: OccurrenceStorage.load() ?? mockInitialOccurrences,
+        occurrences:
+          OccurrenceStorage.load({ readOnly: true }) ?? mockInitialOccurrences,
         error: null,
       };
     } catch (error) {
@@ -59,7 +61,31 @@ export function OccurrenceProvider({ children }: { children: ReactNode }) {
     }
   });
   const [occurrences, setOccurrences] = useState(initial.occurrences);
+  const [storageError, setStorageError] = useState(initial.error);
   const currentOccurrences = useRef(occurrences);
+
+  useEffect(() => {
+    let active = true;
+    if (!initial.error) {
+      void withLocalDataLock(() => {
+        if (!active) return;
+        const latest = OccurrenceStorage.load();
+        if (latest) {
+          currentOccurrences.current = latest;
+          setOccurrences(latest);
+        }
+      }).catch((error: unknown) => {
+        if (!active) return;
+        console.error('Erro ao preparar ocorrências:', error);
+        setStorageError(
+          'Não foi possível carregar as ocorrências. Os dados armazenados foram preservados.'
+        );
+      });
+    }
+    return () => {
+      active = false;
+    };
+  }, [initial.error]);
 
   const persist = (next: Occurrence[]) => {
     OccurrenceStorage.save(next);
@@ -67,8 +93,93 @@ export function OccurrenceProvider({ children }: { children: ReactNode }) {
     setOccurrences(next);
   };
 
-  const saveAttendance = (
-    occurrenceId: string,
+  const assumeOccurrenceSync = (
+    occurrenceId: number,
+    priority: Priority
+  ): SaveAttendanceResult => {
+    try {
+      if (!authenticatedUser || authenticatedUser.role !== 'admin') {
+        return {
+          success: false,
+          changed: false,
+          error: 'Apenas administradores podem assumir ocorrências.',
+        };
+      }
+      const occurrence = currentOccurrences.current.find(
+        (item) => item.id === occurrenceId
+      );
+      if (
+        !occurrence ||
+        occurrence.status !== 'analise_pendente' ||
+        occurrence.responsableId != null
+      ) {
+        return {
+          success: false,
+          changed: false,
+          error: 'Ocorrência não está disponível para revisão.',
+        };
+      }
+      const validation = prioritySchema.safeParse(priority);
+      if (!validation.success) {
+        return {
+          success: false,
+          changed: false,
+          error: 'Selecione uma prioridade válida.',
+        };
+      }
+      const events: HistoryEvent[] = [];
+      if (occurrence.priority !== validation.data) {
+        events.push(
+          createPriorityChangeEvent(
+            occurrenceId,
+            occurrence.priority,
+            validation.data,
+            authenticatedUser
+          )
+        );
+      }
+      events.push(
+        createAssigneeAssignedEvent(
+          occurrenceId,
+          authenticatedUser.id,
+          authenticatedUser.name,
+          authenticatedUser
+        ),
+        createStatusChangeEvent(
+          occurrenceId,
+          occurrence.status,
+          'em_analise',
+          authenticatedUser
+        )
+      );
+      persist(
+        currentOccurrences.current.map((item) =>
+          item.id === occurrenceId
+            ? {
+                ...item,
+                priority: validation.data,
+                responsableId: authenticatedUser.id,
+                status: 'em_analise',
+                history: [...item.history, ...events],
+              }
+            : item
+        )
+      );
+      return { success: true, changed: true };
+    } catch (error) {
+      return {
+        success: false,
+        changed: false,
+        error:
+          error instanceof Error
+            ? error.message
+            : 'Erro ao assumir ocorrência.',
+      };
+    }
+  };
+
+  const saveAttendanceSync = (
+    occurrenceId: number,
     changes: AttendanceChanges,
     author: User
   ): SaveAttendanceResult => {
@@ -85,28 +196,18 @@ export function OccurrenceProvider({ children }: { children: ReactNode }) {
         };
       }
 
-      if (author.role !== 'admin') {
+      if (
+        !authenticatedUser ||
+        authenticatedUser.role !== 'admin' ||
+        author.role !== 'admin' ||
+        authenticatedUser.id !== author.id
+      ) {
         return {
           success: false,
           error: 'Apenas administradores podem atualizar atendimentos',
           changed: false,
         };
       }
-      if (
-        changes.status === 'cancelado' &&
-        (!authenticatedUser ||
-          authenticatedUser.role !== 'admin' ||
-          authenticatedUser.id !== author.id)
-      ) {
-        return {
-          success: false,
-          error: 'Apenas o administrador autenticado pode cancelar.',
-          changed: false,
-        };
-      }
-      if (changes.status === 'cancelado' && authenticatedUser)
-        author = authenticatedUser;
-
       // Validar se editável
       if (isStatusFinal(occurrence.status)) {
         return {
@@ -115,6 +216,22 @@ export function OccurrenceProvider({ children }: { children: ReactNode }) {
           changed: false,
         };
       }
+      if (
+        occurrence.responsableId !== authenticatedUser.id &&
+        !(
+          occurrence.status === 'analise_pendente' &&
+          occurrence.responsableId == null &&
+          changes.status === 'cancelado'
+        )
+      ) {
+        return {
+          success: false,
+          error:
+            'Somente o administrador responsável pode alterar o atendimento.',
+          changed: false,
+        };
+      }
+      author = authenticatedUser;
 
       const requestedChanges =
         changes.status === 'cancelado'
@@ -309,12 +426,19 @@ export function OccurrenceProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const addComment = (
-    occurrenceId: string,
+  const addCommentSync = (
+    occurrenceId: number,
     text: string,
     author: User
   ): void => {
-    const occurrence = getUserOccurrence(occurrenceId, author);
+    if (
+      !authenticatedUser ||
+      authenticatedUser.role !== 'user' ||
+      authenticatedUser.id !== author.id
+    ) {
+      throw new Error('Usuário autenticado não autorizado a comentar.');
+    }
+    const occurrence = getUserOccurrence(occurrenceId, authenticatedUser);
     if (isStatusFinal(occurrence.status)) {
       throw new Error('Não é possível comentar em uma ocorrência finalizada.');
     }
@@ -326,7 +450,11 @@ export function OccurrenceProvider({ children }: { children: ReactNode }) {
               ...o,
               history: [
                 ...o.history,
-                createCommentEvent(occurrenceId, validated.text, author),
+                createCommentEvent(
+                  occurrenceId,
+                  validated.text,
+                  authenticatedUser
+                ),
               ],
             }
           : o
@@ -334,8 +462,8 @@ export function OccurrenceProvider({ children }: { children: ReactNode }) {
     );
   };
 
-  const evaluateOccurrence = (
-    occurrenceId: string,
+  const evaluateOccurrenceSync = (
+    occurrenceId: number,
     rating: 1 | 2 | 3 | 4 | 5,
     comment: string | undefined,
     author: User
@@ -378,7 +506,7 @@ export function OccurrenceProvider({ children }: { children: ReactNode }) {
   };
 
   const getUserOccurrence = (
-    occurrenceId: string,
+    occurrenceId: number,
     author: User
   ): Occurrence => {
     const occurrence = currentOccurrences.current.find(
@@ -387,42 +515,106 @@ export function OccurrenceProvider({ children }: { children: ReactNode }) {
     if (
       !occurrence ||
       author.role !== 'user' ||
-      occurrence.createdBy.id !== author.id
+      occurrence.createdById !== author.id
     ) {
       throw new Error('Ocorrência não encontrada ou acesso não permitido.');
     }
     return occurrence;
   };
 
-  const createOccurrence = (occurrence: NewOccurrenceData): void => {
-    if (occurrence.createdBy.role !== 'user') {
+  const createOccurrence = async (
+    occurrence: NewOccurrenceData
+  ): Promise<void> => {
+    if (
+      !authenticatedUser ||
+      authenticatedUser.role !== 'user' ||
+      authenticatedUser.id !== occurrence.createdBy.id
+    ) {
       throw new Error('Somente usuários podem registrar ocorrências.');
     }
     const validated = createOccurrenceSchema.parse(occurrence);
-    const id = generateOccurrenceId();
+    const updated = await OccurrenceStorage.create(
+      currentOccurrences.current,
+      (id): Occurrence => {
+        const session = UserStorage.loadSession();
+        if (
+          !session ||
+          session.id !== authenticatedUser.id ||
+          session.role !== authenticatedUser.role
+        ) {
+          throw new Error(
+            'A sessão foi alterada. Entre novamente para continuar.'
+          );
+        }
+        return {
+          ...validated,
+          createdById: authenticatedUser.id,
+          id,
+          status: 'analise_pendente',
+          priority: null,
+          responsableId: null,
+          createdAt: new Date(),
+          history: [createOccurrenceCreatedEvent(id, authenticatedUser)],
+        };
+      }
+    );
+    const latest =
+      (await withLocalDataLock(() => OccurrenceStorage.load())) ?? updated;
+    currentOccurrences.current = latest;
+    setOccurrences(latest);
+  };
 
-    const newOccurrence: Occurrence = {
-      ...validated,
-      createdBy: occurrence.createdBy,
-      id,
-      status: 'analise_pendente',
-      createdAt: new Date(),
-      history: [createOccurrenceCreatedEvent(id, occurrence.createdBy)],
-    };
+  const runMutation = <T,>(operation: () => T): Promise<T> =>
+    withLocalDataLock(() => {
+      const session = UserStorage.loadSession();
+      if (
+        !session ||
+        !authenticatedUser ||
+        session.id !== authenticatedUser.id ||
+        session.role !== authenticatedUser.role
+      ) {
+        throw new Error(
+          'A sessão foi alterada. Entre novamente para continuar.'
+        );
+      }
+      const latest = OccurrenceStorage.load();
+      if (latest) currentOccurrences.current = latest;
+      OccurrenceStorage.reserveEventIds(currentOccurrences.current);
+      return operation();
+    });
 
-    persist([...currentOccurrences.current, newOccurrence]);
+  const runAttendance = async (
+    operation: () => SaveAttendanceResult
+  ): Promise<SaveAttendanceResult> => {
+    try {
+      return await runMutation(operation);
+    } catch (error) {
+      return {
+        success: false,
+        changed: false,
+        error:
+          error instanceof Error
+            ? error.message
+            : 'Erro ao salvar atendimento.',
+      };
+    }
   };
 
   const value: OccurrenceContextType = {
     occurrences,
-    saveAttendance,
-    addComment,
-    evaluateOccurrence,
+    assumeOccurrence: (id, priority) =>
+      runAttendance(() => assumeOccurrenceSync(id, priority)),
+    saveAttendance: (id, changes, author) =>
+      runAttendance(() => saveAttendanceSync(id, changes, author)),
+    addComment: (id, text, author) =>
+      runMutation(() => addCommentSync(id, text, author)),
+    evaluateOccurrence: (id, rating, comment, author) =>
+      runMutation(() => evaluateOccurrenceSync(id, rating, comment, author)),
     createOccurrence,
   };
 
-  if (initial.error) {
-    return <div role="alert">{initial.error}</div>;
+  if (storageError) {
+    return <div role="alert">{storageError}</div>;
   }
 
   return (

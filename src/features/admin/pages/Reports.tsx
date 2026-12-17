@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router-dom';
 import { useOccurrence } from '@/app/providers';
 import { statusLabels } from '@/utils/statusTransitions';
 import { getOccurrenceStats } from '../occurrenceStats';
+import { formatOccurrenceId } from '@/utils/occurrenceId';
 import '@/styles/admin.css';
 
 export default function Reports() {
@@ -118,9 +119,9 @@ export default function Reports() {
             <tbody>
               {recentOccurrences.map((o) => (
                 <tr key={o.id} style={{ borderTop: '1px solid #ECF0F1' }}>
-                  <td>#{o.id}</td>
+                  <td>{formatOccurrenceId(o.id)}</td>
                   <td>{o.title.substring(0, 30)}</td>
-                  <td>{o.priority}</td>
+                  <td>{o.priority ?? 'Não definida'}</td>
                   <td>{statusLabels[o.status]}</td>
                   <td style={{ textAlign: 'center' }}>
                     {o.rating !== undefined ? `${o.rating}★` : '—'}

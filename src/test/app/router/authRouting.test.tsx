@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from '@/app/providers/AuthProvider';
 import { ProtectedRoute } from '@/app/providers/ProtectedRoute';
 import { Login } from '@/features/auth/pages/Login';
+import { Signup } from '@/features/auth/pages/Signup';
 import { mockUsers } from '@/test/mocks/users';
 import { RootRedirect } from '@/app/router/RootRedirect';
 
@@ -14,6 +15,7 @@ function renderRoutes(path: string) {
         <Routes>
           <Route path="/" element={<RootRedirect />} />
           <Route path="/login" element={<Login />} />
+          <Route path="/signup" element={<Signup />} />
           <Route
             path="/app/occurrences"
             element={
@@ -64,7 +66,7 @@ it.each([
   async (index, title) => {
     localStorage.setItem(
       'resolve-ai-auth-user',
-      JSON.stringify(mockUsers[index])
+      JSON.stringify(mockUsers[index].id)
     );
     renderRoutes('/');
     expect(await screen.findByText(title)).toBeInTheDocument();
@@ -87,8 +89,38 @@ it('redireciona login USER para suas ocorrências', async () => {
   expect(await screen.findByText('Página USER')).toBeInTheDocument();
 });
 
+it('valida confirmação e cadastra USER com sessão persistida', async () => {
+  const user = userEvent.setup();
+  renderRoutes('/signup');
+  await user.type(screen.getByLabelText('Nome'), 'Pessoa Nova');
+  await user.type(screen.getByLabelText('Email'), 'nova@example.com');
+  await user.type(screen.getByLabelText('Senha', { exact: true }), 'password');
+  await user.type(screen.getByLabelText('Confirmar Senha'), 'diferente');
+  await user.click(screen.getByRole('button', { name: 'Cadastrar' }));
+  expect(screen.getByText('Senhas não conferem')).toBeInTheDocument();
+  expect(localStorage.getItem('resolve-ai-registered-users')).toBeNull();
+  await user.clear(screen.getByLabelText('Confirmar Senha'));
+  await user.type(screen.getByLabelText('Confirmar Senha'), 'password');
+  await user.click(screen.getByRole('button', { name: 'Cadastrar' }));
+  expect(await screen.findByText('Página USER')).toBeInTheDocument();
+  const session = JSON.parse(localStorage.getItem('resolve-ai-auth-user')!);
+  const users = JSON.parse(
+    localStorage.getItem('resolve-ai-registered-users')!
+  );
+  expect(session).toBe(3);
+  expect(users).toContainEqual(
+    expect.objectContaining({
+      id: session,
+      name: 'Pessoa Nova',
+      email: 'nova@example.com',
+      role: 'user',
+    })
+  );
+  expect(users[0]).not.toHaveProperty('password');
+});
+
 it('bloqueia acesso USER à rota ADMIN por URL', async () => {
-  localStorage.setItem('resolve-ai-auth-user', JSON.stringify(mockUsers[0]));
+  localStorage.setItem('resolve-ai-auth-user', JSON.stringify(mockUsers[0].id));
   renderRoutes('/admin/dashboard');
   await waitFor(() =>
     expect(
@@ -99,7 +131,7 @@ it('bloqueia acesso USER à rota ADMIN por URL', async () => {
 });
 
 it('bloqueia acesso ADMIN à rota USER por URL', async () => {
-  localStorage.setItem('resolve-ai-auth-user', JSON.stringify(mockUsers[1]));
+  localStorage.setItem('resolve-ai-auth-user', JSON.stringify(mockUsers[1].id));
   renderRoutes('/app/occurrences');
   expect(
     await screen.findByRole('heading', { name: 'Bem-vindo de volta' })
@@ -108,7 +140,7 @@ it('bloqueia acesso ADMIN à rota USER por URL', async () => {
 });
 
 it('permite acesso ADMIN ao perfil compartilhado após restaurar sessão', async () => {
-  localStorage.setItem('resolve-ai-auth-user', JSON.stringify(mockUsers[1]));
+  localStorage.setItem('resolve-ai-auth-user', JSON.stringify(mockUsers[1].id));
   renderRoutes('/app/profile');
   expect(await screen.findByText('Perfil compartilhado')).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Relatórios' })).toBeInTheDocument();

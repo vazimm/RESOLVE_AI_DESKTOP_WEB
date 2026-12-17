@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { isOccurrenceCategory } from '@/utils/categories';
+import { MAX_DOMAIN_ID } from '@/utils/domainId';
 
 export const loginSchema = z.object({
   email: z.string().email('Email inválido'),
@@ -45,13 +46,12 @@ export const createOccurrenceSchema = z.object({
     .min(1, 'Categoria é obrigatória')
     .refine(isOccurrenceCategory, 'Selecione uma categoria válida'),
   location: z.string().trim().min(1, 'Local é obrigatório'),
-  priority: prioritySchema,
   photoDataUrl: z.string().startsWith('data:image/').optional(),
 });
 
 export const updateOccurrenceSchema = z
   .object({
-    responsable: z.string().min(1, 'Responsável inválido').optional(),
+    responsable: z.number().int().positive().max(MAX_DOMAIN_ID).optional(),
     priority: prioritySchema.optional(),
     status: occurrenceStatusSchema.optional(),
     solutionApplied: z.string().optional(),

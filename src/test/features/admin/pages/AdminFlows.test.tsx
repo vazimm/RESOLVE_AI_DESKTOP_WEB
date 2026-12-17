@@ -6,6 +6,7 @@ import {
 import AdminDashboard from '@/features/admin/pages/AdminDashboard';
 import AttendanceForm from '@/features/admin/pages/AttendanceForm';
 import ManageOccurrences from '@/features/admin/pages/ManageOccurrences';
+import FinishedOccurrences from '@/features/admin/pages/FinishedOccurrences';
 import Reports from '@/features/admin/pages/Reports';
 import OccurrenceDetails from '@/features/occurrences/pages/OccurrenceDetails';
 import { mockInitialOccurrences } from '@/test/mocks/occurrences';
@@ -28,6 +29,14 @@ function renderApp(path: string) {
               element={
                 <ProtectedRoute requiredRole="admin">
                   <AdminDashboard />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/occurrences/finished"
+              element={
+                <ProtectedRoute requiredRole="admin">
+                  <FinishedOccurrences />
                 </ProtectedRoute>
               }
             />
@@ -72,7 +81,7 @@ function renderApp(path: string) {
 
 const otherAdmin = {
   ...mockUsers[1],
-  id: 'admin-002',
+  id: 3,
   name: 'Outro Admin',
   email: 'outro@example.com',
 };
@@ -81,9 +90,9 @@ beforeEach(() => {
   localStorage.clear();
   UserStorage.saveUsers([
     otherAdmin,
-    { ...mockUsers[0], id: 'user-002', email: 'outro-user@example.com' },
+    { ...mockUsers[0], id: 4, email: 'outro-user@example.com' },
   ]);
-  localStorage.setItem('resolve-ai-auth-user', JSON.stringify(mockUsers[1]));
+  localStorage.setItem('resolve-ai-auth-user', JSON.stringify(mockUsers[1].id));
 });
 
 afterEach(() => {
@@ -92,25 +101,57 @@ afterEach(() => {
   localStorage.clear();
 });
 
+it('preserva os filtros ao voltar do atendimento', async () => {
+  const occurrence = {
+    ...mockInitialOccurrences[0],
+    responsableId: mockUsers[1].id,
+  };
+  OccurrenceStorage.save([occurrence]);
+  const user = userEvent.setup();
+  renderApp('/admin/occurrences');
+  await user.type(
+    screen.getByLabelText('Buscar ocorrência:'),
+    occurrence.title
+  );
+  await user.click(screen.getByRole('button', { name: 'Abrir atendimento' }));
+  await user.click(screen.getByRole('button', { name: /voltar/i }));
+  expect(screen.getByLabelText('Buscar ocorrência:')).toHaveValue(
+    occurrence.title
+  );
+  expect(screen.getByText(occurrence.title)).toBeInTheDocument();
+});
+
 it('aplica a variante visual de cada status na listagem administrativa', () => {
   const pending = {
     ...mockInitialOccurrences[1],
-    id: 'pending-status',
+    id: 99,
     title: 'Ocorrência pendente',
     status: 'analise_pendente' as const,
     history: [],
   };
-  const records = [...mockInitialOccurrences, pending];
+  const records = [...mockInitialOccurrences, pending].map((occurrence) => ({
+    ...occurrence,
+    responsableId: mockUsers[1].id,
+  }));
   localStorage.setItem('resolve-ai-occurrences', JSON.stringify(records));
-  renderApp('/admin/occurrences');
-  for (const occurrence of records) {
-    const row = screen.getByText(occurrence.title).closest('tr')!;
-    const badge = within(row).getByText(statusLabels[occurrence.status]);
-    expect(badge).toHaveClass(
-      'status-badge',
-      `status-badge--${occurrence.status}`
-    );
-    expect(badge.style.backgroundColor).toBe('');
+  for (const [path, final] of [
+    ['/admin/occurrences', false],
+    ['/admin/occurrences/finished', true],
+  ] as const) {
+    const view = renderApp(path);
+    for (const occurrence of records.filter(
+      (item) =>
+        (item.status === 'concluido' || item.status === 'cancelado') === final
+    )) {
+      const row = screen.getByText(occurrence.title).closest('tr')!;
+      const badge = within(row).getByText(statusLabels[occurrence.status]);
+      expect(badge).toHaveClass(
+        'status-badge',
+        `status-badge--${occurrence.status}`
+      );
+      expect(badge.style.backgroundColor).toBe('');
+    }
+    view.unmount();
   }
 });
 
@@ -144,7 +185,7 @@ it.each([
 
 it('abre o atendimento correto e salva alterações conjuntas, sem duplicar eventos', async () => {
   const user = userEvent.setup();
-  const original = { ...mockInitialOccurrences[1], responsableId: undefined };
+  const original = { ...mockInitialOccurrences[1], responsableId: 2 };
   localStorage.setItem(
     'resolve-ai-occurrences',
     JSON.stringify([
@@ -159,7 +200,7 @@ it('abre o atendimento correto e salva alterações conjuntas, sem duplicar even
     within(row).getByRole('button', { name: 'Abrir atendimento' })
   );
   expect(
-    screen.getByRole('heading', { name: `Atendimento #${original.id}` })
+    screen.getByRole('heading', { name: `Atendimento OCC-${original.id}` })
   ).toBeInTheDocument();
   expect(screen.getByLabelText('Prioridade')).toHaveValue(original.priority);
   expect(screen.getByLabelText('Prioridade')).toBeEnabled();
@@ -169,7 +210,7 @@ it('abre o atendimento correto e salva alterações conjuntas, sem duplicar even
       .getAllByRole('option')
       .map((option) => option.getAttribute('value'))
   ).toEqual(['em_analise', 'em_atendimento', 'cancelado']);
-  await user.selectOptions(screen.getByLabelText('Responsável'), 'admin-001');
+  await user.selectOptions(screen.getByLabelText('Responsável'), '2');
   await user.selectOptions(screen.getByLabelText(/Status/), 'em_atendimento');
   await user.type(
     screen.getByLabelText('Solução Aplicada'),
@@ -184,31 +225,26 @@ it('abre o atendimento correto e salva alterações conjuntas, sem duplicar even
     (item) => item.id === original.id
   )!;
   expect(updated).toMatchObject({
-    responsableId: 'admin-001',
+    responsableId: 2,
     status: 'em_atendimento',
     solutionApplied: 'Troca da luminária',
   });
   const events = updated.history.slice(original.history.length);
   expect(events.map((event) => event.type)).toEqual([
-    'assignee_assigned',
     'status_changed',
     'solution_updated',
   ]);
   expect(
     events.every(
       (event) =>
-        event.author.id === mockUsers[1].id && event.timestamp instanceof Date
+        event.authorId === mockUsers[1].id && event.timestamp instanceof Date
     )
   ).toBe(true);
   expect(events[0].metadata).toMatchObject({
-    assigneeId: 'admin-001',
-    assigneeName: 'Maria Santos',
-  });
-  expect(events[1].metadata).toMatchObject({
     previousStatus: 'em_analise',
     newStatus: 'em_atendimento',
   });
-  expect(events[2].metadata).toMatchObject({
+  expect(events[1].metadata).toMatchObject({
     newSolution: 'Troca da luminária',
   });
   expect(OccurrenceStorage.load()![0]).toEqual(mockInitialOccurrences[0]);
@@ -219,7 +255,7 @@ it('abre o atendimento correto e salva alterações conjuntas, sem duplicar even
   });
   jest.useRealTimers();
   expect(
-    screen.getByRole('heading', { name: `Atendimento #${original.id}` })
+    screen.getByRole('heading', { name: `Atendimento OCC-${original.id}` })
   ).toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: 'Salvar Alterações' }));
   expect(screen.getByRole('status')).toHaveTextContent('Nenhuma alteração');
@@ -227,7 +263,7 @@ it('abre o atendimento correto e salva alterações conjuntas, sem duplicar even
     OccurrenceStorage.load()!.find((item) => item.id === original.id)!.history
   ).toHaveLength(updated.history.length);
 
-  await user.selectOptions(screen.getByLabelText('Responsável'), 'admin-002');
+  await user.selectOptions(screen.getByLabelText('Responsável'), '3');
   await user.clear(screen.getByLabelText('Solução Aplicada'));
   await user.click(screen.getByRole('button', { name: 'Salvar Alterações' }));
   const cleared = OccurrenceStorage.load()!.find(
@@ -239,8 +275,8 @@ it('abre o atendimento correto e salva alterações conjuntas, sem duplicar even
     'solution_updated',
   ]);
   expect(cleared.history.at(-2)?.metadata).toMatchObject({
-    previousAssigneeId: 'admin-001',
-    newAssigneeId: 'admin-002',
+    previousAssigneeId: 2,
+    newAssigneeId: 3,
   });
   expect(cleared.history.at(-1)?.metadata).toMatchObject({
     previousSolution: 'Troca da luminária',
@@ -248,17 +284,18 @@ it('abre o atendimento correto e salva alterações conjuntas, sem duplicar even
   });
   view.unmount();
 
+  UserStorage.saveSession(otherAdmin);
   const refreshed = renderApp(`/admin/occurrences/${original.id}/attendance`);
-  expect(screen.getByLabelText('Responsável')).toHaveValue('admin-002');
+  expect(screen.getByLabelText('Responsável')).toHaveValue('3');
   expect(screen.getByLabelText('Solução Aplicada')).toHaveValue('');
   expect(screen.getByLabelText(/Status/)).toHaveValue('em_atendimento');
   await user.click(screen.getByRole('button', { name: /Voltar/ }));
   expect(
-    screen.getByRole('heading', { name: 'Ocorrências' })
+    screen.getByRole('heading', { name: 'Minhas ocorrências administrativas' })
   ).toBeInTheDocument();
   refreshed.unmount();
 
-  localStorage.setItem('resolve-ai-auth-user', JSON.stringify(mockUsers[0]));
+  localStorage.setItem('resolve-ai-auth-user', JSON.stringify(mockUsers[0].id));
   renderApp(`/app/occurrences/${original.id}`);
   expect(screen.getByText('Ocorrência em atendimento')).toBeInTheDocument();
   expect(
@@ -269,16 +306,23 @@ it('abre o atendimento correto e salva alterações conjuntas, sem duplicar even
 
 it('lista apenas ADMINs e mantém os dados ao exigir seleção explícita', async () => {
   const user = userEvent.setup();
-  const original = { ...mockInitialOccurrences[1], responsableId: undefined };
+  const original = { ...mockInitialOccurrences[1], responsableId: null };
   localStorage.setItem('resolve-ai-occurrences', JSON.stringify([original]));
-  renderApp('/admin/occurrences/occ-002/attendance');
+  const denied = renderApp('/admin/occurrences/2/attendance');
+  expect(
+    screen.getByRole('heading', { name: 'Acesso negado' })
+  ).toBeInTheDocument();
+  denied.unmount();
+  const assigned = { ...original, responsableId: 2 };
+  OccurrenceStorage.save([assigned]);
+  renderApp('/admin/occurrences/2/attendance');
   const responsible = screen.getByLabelText('Responsável');
-  expect(responsible).toHaveValue('');
+  expect(responsible).toHaveValue('2');
   expect(
     within(responsible)
       .getAllByRole('option')
       .map((option) => option.getAttribute('value'))
-  ).toEqual(['', 'admin-001', 'admin-002']);
+  ).toEqual(['', '2', '3']);
   await user.selectOptions(screen.getByLabelText(/Status/), 'em_atendimento');
   await user.selectOptions(screen.getByLabelText('Prioridade'), 'alta');
   await user.type(
@@ -286,23 +330,18 @@ it('lista apenas ADMINs e mantém os dados ao exigir seleção explícita', asyn
     'Reparo necessário'
   );
   await user.click(screen.getByRole('button', { name: 'Salvar Alterações' }));
-  expect(screen.getByRole('alert')).toHaveTextContent(
-    'Selecione um responsável administrativo'
-  );
+  expect(screen.getByRole('status')).toHaveTextContent('Atendimento salvo');
   expect(screen.getByLabelText(/Status/)).toHaveValue('em_atendimento');
   expect(screen.getByLabelText('Prioridade')).toHaveValue('alta');
   expect(screen.getByLabelText('Solução Aplicada')).toHaveValue(
     'Reparo necessário'
   );
-  expect(OccurrenceStorage.load()).toEqual([original]);
-  await user.selectOptions(responsible, 'admin-001');
-  await user.click(screen.getByRole('button', { name: 'Salvar Alterações' }));
-  expect(screen.getByRole('status')).toHaveTextContent('Atendimento salvo');
+  expect(OccurrenceStorage.load()![0].responsableId).toBe(2);
 });
 
 it('altera a prioridade, preserva o histórico e apresenta a mudança ao usuário', async () => {
   const user = userEvent.setup();
-  const original = { ...mockInitialOccurrences[1], responsableId: 'admin-001' };
+  const original = { ...mockInitialOccurrences[1], responsableId: 2 };
   localStorage.setItem('resolve-ai-occurrences', JSON.stringify([original]));
   const view = renderApp(`/admin/occurrences/${original.id}/attendance`);
   const priority = screen.getByLabelText('Prioridade');
@@ -310,7 +349,7 @@ it('altera a prioridade, preserva o histórico e apresenta a mudança ao usuári
     within(priority)
       .getAllByRole('option')
       .map((option) => option.getAttribute('value'))
-  ).toEqual(['baixa', 'media', 'alta', 'critica']);
+  ).toEqual(['', 'baixa', 'media', 'alta', 'critica']);
   await user.selectOptions(priority, 'critica');
   await user.click(screen.getByRole('button', { name: 'Salvar Alterações' }));
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -324,7 +363,7 @@ it('altera a prioridade, preserva o histórico e apresenta a mudança ao usuári
   expect(saved.history).toHaveLength(original.history.length + 1);
   expect(saved.history.at(-1)).toMatchObject({
     type: 'priority_changed',
-    author: { id: mockUsers[1].id },
+    authorId: mockUsers[1].id,
     metadata: { previousPriority: 'media', newPriority: 'critica' },
   });
   expect(saved.history.at(-1)?.timestamp).toBeInstanceOf(Date);
@@ -338,17 +377,18 @@ it('altera a prioridade, preserva o histórico e apresenta a mudança ao usuári
   const refreshed = renderApp(`/admin/occurrences/${original.id}/attendance`);
   expect(screen.getByLabelText('Prioridade')).toHaveValue('critica');
   refreshed.unmount();
-  localStorage.setItem('resolve-ai-auth-user', JSON.stringify(mockUsers[0]));
+  localStorage.setItem('resolve-ai-auth-user', JSON.stringify(mockUsers[0].id));
   renderApp(`/app/occurrences/${original.id}`);
-  expect(screen.getByText('Alteração de prioridade')).toBeInTheDocument();
-  expect(screen.getByText('Média → Crítica')).toBeInTheDocument();
+  const priorityEvent = screen.getByText('Média → Crítica').closest('li')!;
+  expect(priorityEvent).toHaveTextContent('Alteração de prioridade');
+  expect(priorityEvent).toHaveTextContent('[ADMIN] Maria Santos');
 });
 
 it('exibe no histórico do usuário as quatro alterações salvas juntas pelo administrador', async () => {
   const user = userEvent.setup();
   const original = mockInitialOccurrences[0];
   const view = renderApp(`/admin/occurrences/${original.id}/attendance`);
-  await user.selectOptions(screen.getByLabelText('Responsável'), 'admin-002');
+  await user.selectOptions(screen.getByLabelText('Responsável'), '3');
   await user.selectOptions(screen.getByLabelText('Prioridade'), 'critica');
   await user.selectOptions(screen.getByLabelText(/Status/), 'concluido');
   await user.clear(screen.getByLabelText('Solução Aplicada'));
@@ -370,7 +410,7 @@ it('exibe no histórico do usuário as quatro alterações salvas juntas pelo ad
     'solution_updated',
   ]);
   view.unmount();
-  localStorage.setItem('resolve-ai-auth-user', JSON.stringify(mockUsers[0]));
+  localStorage.setItem('resolve-ai-auth-user', JSON.stringify(mockUsers[0].id));
   renderApp(`/app/occurrences/${original.id}`);
   const history = screen
     .getByRole('heading', { name: 'Histórico' })
@@ -403,7 +443,7 @@ it('exibe no histórico do usuário as quatro alterações salvas juntas pelo ad
 
 it('exige motivo não vazio ao cancelar e mostra o atendimento cancelado somente para leitura', async () => {
   const user = userEvent.setup();
-  const view = renderApp('/admin/occurrences/occ-002/attendance');
+  const view = renderApp('/admin/occurrences/2/attendance');
   await user.selectOptions(screen.getByLabelText(/Status/), 'cancelado');
   await user.type(screen.getByLabelText(/Motivo do Cancelamento/), '   ');
   await user.click(screen.getByRole('button', { name: 'Salvar Alterações' }));
@@ -415,9 +455,7 @@ it('exige motivo não vazio ao cancelar e mostra o atendimento cancelado somente
     '  Solicitação duplicada  '
   );
   await user.click(screen.getByRole('button', { name: 'Salvar Alterações' }));
-  const saved = OccurrenceStorage.load()!.find(
-    (item) => item.id === 'occ-002'
-  )!;
+  const saved = OccurrenceStorage.load()!.find((item) => item.id === 2)!;
   const event = saved.history.at(-1)!;
   expect(event.type).toBe('status_changed');
   expect(event.description).toBe('Ocorrência cancelada: Solicitação duplicada');
@@ -433,7 +471,7 @@ it('exige motivo não vazio ao cancelar e mostra o atendimento cancelado somente
     screen.queryByRole('button', { name: 'Salvar Alterações' })
   ).not.toBeInTheDocument();
   view.unmount();
-  renderApp('/admin/occurrences/occ-002/attendance');
+  renderApp('/admin/occurrences/2/attendance');
   expect(screen.getByLabelText(/Motivo do Cancelamento/)).toHaveValue(
     'Solicitação duplicada'
   );
@@ -468,7 +506,7 @@ it('descarta edições operacionais ao cancelar e restaura valores exibidos', as
 
 it('conclui uma ocorrência em atendimento e registra uma única transição', async () => {
   const user = userEvent.setup();
-  const original = { ...mockInitialOccurrences[0], responsableId: 'admin-001' };
+  const original = { ...mockInitialOccurrences[0], responsableId: 2 };
   localStorage.setItem('resolve-ai-occurrences', JSON.stringify([original]));
   const view = renderApp(`/admin/occurrences/${original.id}/attendance`);
   await user.selectOptions(screen.getByLabelText(/Status/), 'concluido');
@@ -495,32 +533,31 @@ it('conclui uma ocorrência em atendimento e registra uma única transição', a
   ).not.toBeInTheDocument();
 });
 
-it.each(['occ-003', 'occ-004'])(
-  'exibe ocorrência final %s sem permitir alterações',
-  (id) => {
-    renderApp(`/admin/occurrences/${id}/attendance`);
-    expect(screen.getByText(/somente leitura/)).toBeInTheDocument();
-    expect(screen.getByLabelText('Responsável')).toBeDisabled();
-    expect(screen.getByLabelText('Prioridade')).toBeDisabled();
-    expect(screen.getByLabelText(/Status/)).toBeDisabled();
-    expect(screen.getByLabelText('Solução Aplicada')).toBeDisabled();
-    expect(
-      screen.queryByRole('button', { name: 'Salvar Alterações' })
-    ).not.toBeInTheDocument();
-    if (id === 'occ-004') {
-      expect(screen.getByLabelText(/Motivo do Cancelamento/)).toHaveValue(
-        'Problema resolvido pelo próprio usuário'
-      );
-    }
+it.each([3, 4])('exibe ocorrência final %s sem permitir alterações', (id) => {
+  const occurrence = mockInitialOccurrences.find((item) => item.id === id)!;
+  OccurrenceStorage.save([{ ...occurrence, responsableId: mockUsers[1].id }]);
+  renderApp(`/admin/occurrences/${id}/attendance`);
+  expect(screen.getByText(/somente leitura/)).toBeInTheDocument();
+  expect(screen.getByLabelText('Responsável')).toBeDisabled();
+  expect(screen.getByLabelText('Prioridade')).toBeDisabled();
+  expect(screen.getByLabelText(/Status/)).toBeDisabled();
+  expect(screen.getByLabelText('Solução Aplicada')).toBeDisabled();
+  expect(
+    screen.queryByRole('button', { name: 'Salvar Alterações' })
+  ).not.toBeInTheDocument();
+  if (id === 4) {
+    expect(screen.getByLabelText(/Motivo do Cancelamento/)).toHaveValue(
+      'Problema resolvido pelo próprio usuário'
+    );
   }
-);
+});
 
 it('informa falha de gravação sem alterar os dados nem descartar o formulário', async () => {
   const original = JSON.stringify(mockInitialOccurrences);
   localStorage.setItem('resolve-ai-occurrences', original);
   const user = userEvent.setup();
-  renderApp('/admin/occurrences/occ-002/attendance');
-  await user.selectOptions(screen.getByLabelText('Responsável'), 'admin-001');
+  renderApp('/admin/occurrences/2/attendance');
+  await user.selectOptions(screen.getByLabelText('Responsável'), '2');
   await user.type(
     screen.getByLabelText('Solução Aplicada'),
     'Reparo necessário'
@@ -541,8 +578,8 @@ it('informa falha de gravação sem alterar os dados nem descartar o formulário
 
 it('mantém indicadores do dashboard e relatórios consistentes após alteração', async () => {
   const user = userEvent.setup();
-  renderApp('/admin/occurrences/occ-002/attendance');
-  await user.selectOptions(screen.getByLabelText('Responsável'), 'admin-001');
+  renderApp('/admin/occurrences/2/attendance');
+  await user.selectOptions(screen.getByLabelText('Responsável'), '2');
   await user.selectOptions(screen.getByLabelText(/Status/), 'em_atendimento');
   await user.click(screen.getByRole('button', { name: 'Salvar Alterações' }));
   await user.click(screen.getByRole('link', { name: /Visão geral/i }));
@@ -589,7 +626,7 @@ it('mostra as duas ocorrências mais recentes e seus dados no dashboard', () => 
   const cards = within(recent).getAllByRole('article');
   expect(cards).toHaveLength(2);
   expect(cards[0]).toHaveTextContent(first.title);
-  expect(cards[0]).toHaveTextContent(`#${first.id}`);
+  expect(cards[0]).toHaveTextContent(`OCC-${first.id}`);
   expect(cards[0]).toHaveTextContent('Prioridade alta');
   expect(cards[0]).toHaveTextContent('Em atendimento');
   expect(cards[1]).toHaveTextContent(second.title);

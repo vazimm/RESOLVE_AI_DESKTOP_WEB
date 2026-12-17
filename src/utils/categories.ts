@@ -13,9 +13,8 @@ export function isOccurrenceCategory(value: string): boolean {
 }
 
 export function getCategoryLabel(value: string): string {
-  const normalized = value === 'outro' ? 'outros' : value;
   return (
-    Object.entries(categoryLabels).find(([key]) => key === normalized)?.[1] ??
+    Object.entries(categoryLabels).find(([key]) => key === value)?.[1] ??
     value
   );
 }

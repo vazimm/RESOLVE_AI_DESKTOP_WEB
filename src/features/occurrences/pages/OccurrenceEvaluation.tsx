@@ -2,6 +2,7 @@ import { useAuth, useOccurrence } from '@/app/providers';
 import { evaluationSchema } from '@/schemas';
 import '@/styles/occurrences.css';
 import { canEvaluateOccurrence, hasEvaluation } from '@/utils/occurrenceRules';
+import { parseOccurrenceId } from '@/utils/occurrenceId';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { z } from 'zod';
@@ -13,7 +14,7 @@ export default function OccurrenceEvaluation() {
   const { occurrences, evaluateOccurrence } = useOccurrence();
 
   const occurrence = occurrences.find(
-    (o) => o.id === id && o.createdBy.id === user?.id
+    (o) => o.id === parseOccurrenceId(id) && o.createdById === user?.id
   );
 
   const [formData, setFormData] = useState<z.infer<typeof evaluationSchema>>({
@@ -41,7 +42,7 @@ export default function OccurrenceEvaluation() {
     );
   }
 
-  if (!canEvaluateOccurrence(occurrence)) {
+  if (!isSubmitting && !canEvaluateOccurrence(occurrence)) {
     return (
       <div className="occurrences-container">
         <div style={{ textAlign: 'center', padding: '40px' }}>
@@ -91,7 +92,7 @@ export default function OccurrenceEvaluation() {
       const validated = evaluationSchema.parse(formData);
       if (!user || !occurrence)
         throw new Error('Usuário ou ocorrência não encontrado.');
-      evaluateOccurrence(
+      await evaluateOccurrence(
         occurrence.id,
         validated.rating,
         validated.comment,

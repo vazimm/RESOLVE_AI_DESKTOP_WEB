@@ -1,4 +1,4 @@
-import type { Occurrence } from '@/interfaces';
+import type { Occurrence, User } from '@/interfaces';
 
 export type OccurrenceStatus =
   | 'analise_pendente'
@@ -17,18 +17,11 @@ export type HistoryEventType =
   | 'assignee_changed'
   | 'solution_updated'
   | 'comment_added'
-  | 'evaluated'
-  | 'evaluation_updated';
+  | 'evaluated';
 
 export type NewOccurrenceData = Pick<
   Occurrence,
-  | 'title'
-  | 'description'
-  | 'category'
-  | 'location'
-  | 'priority'
-  | 'photoDataUrl'
-  | 'createdBy'
->;
+  'title' | 'description' | 'category' | 'location' | 'photoDataUrl'
+> & { createdBy: User };
 
 export type OccurrenceFilterField = 'search' | 'status' | 'priority' | 'period';

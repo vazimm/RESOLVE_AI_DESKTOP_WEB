@@ -1,9 +1,10 @@
 import { getUserByEmail } from '@/test/mocks/users';
 import type { AuthContextType, User } from '@/interfaces';
-import { generateUserId } from '@/utils/eventFactory';
 import { UserStorage } from '@/utils/userStorage';
+import { withLocalDataLock } from '@/utils/storageUtils';
+import { storageKeys } from '@/utils/storageKeys';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AuthContext } from './authContext';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -23,6 +24,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(initialSession.error);
 
+  useEffect(() => {
+    const syncSession = (event: StorageEvent) => {
+      if (
+        event.storageArea !== localStorage ||
+        (event.key !== storageKeys.session && event.key !== null)
+      )
+        return;
+      try {
+        setUser(UserStorage.loadSession());
+        setError(null);
+      } catch (error) {
+        console.error('Erro ao sincronizar sessão:', error);
+        setUser(null);
+        setError(
+          'Não foi possível restaurar a sessão. Os dados armazenados foram preservados.'
+        );
+      }
+    };
+    window.addEventListener('storage', syncSession);
+    return () => window.removeEventListener('storage', syncSession);
+  }, []);
+
   const login = async (email: string, _password: string): Promise<User> => {
     setIsLoading(true);
     setError(null);
@@ -31,17 +54,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await new Promise((resolve) => setTimeout(resolve, 500));
 
       const normalizedEmail = email.trim().toLowerCase();
-      const foundUser =
-        getUserByEmail(normalizedEmail) ??
-        UserStorage.loadUsers().find(
-          (u) => u.email.toLowerCase() === normalizedEmail
-        );
-
-      if (!foundUser) {
-        throw new Error('Email ou senha inválidos');
-      }
-
-      UserStorage.saveSession(foundUser);
+      const foundUser = await withLocalDataLock(() => {
+        const registeredUsers = UserStorage.loadUsers();
+        const found =
+          getUserByEmail(normalizedEmail) ??
+          registeredUsers.find(
+            (u) => u.email.toLowerCase() === normalizedEmail
+          );
+        if (!found) throw new Error('Email ou senha inválidos');
+        UserStorage.saveSession(found);
+        return found;
+      });
       setUser(foundUser);
       return foundUser;
     } catch (err) {
@@ -67,31 +90,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await new Promise((resolve) => setTimeout(resolve, 500));
 
       const normalizedEmail = email.trim().toLowerCase();
-      const registeredUsers = UserStorage.loadUsers();
-      if (
-        getUserByEmail(normalizedEmail) ||
-        registeredUsers.some((u) => u.email.toLowerCase() === normalizedEmail)
-      ) {
-        throw new Error('Email já cadastrado');
-      }
-
-      const newUser: User = {
-        id: generateUserId(),
-        name,
-        email: normalizedEmail,
-        role,
-        createdAt: new Date(),
-      };
-
-      UserStorage.saveUsers([...registeredUsers, newUser]);
-      try {
-        UserStorage.saveSession(newUser);
-      } catch (err) {
-        console.error('Erro ao iniciar sessão após cadastro:', err);
-        throw new Error(
-          'Cadastro salvo, mas não foi possível iniciar a sessão. Tente entrar novamente.'
-        );
-      }
+      const newUser = await withLocalDataLock(() => {
+        const registeredUsers = UserStorage.loadUsers();
+        if (
+          getUserByEmail(normalizedEmail) ||
+          registeredUsers.some((u) => u.email.toLowerCase() === normalizedEmail)
+        ) {
+          throw new Error('Email já cadastrado');
+        }
+        const newUser: User = {
+          id: UserStorage.nextUserId(registeredUsers),
+          name,
+          email: normalizedEmail,
+          role,
+          createdAt: new Date(),
+        };
+        UserStorage.saveUsers([...registeredUsers, newUser]);
+        try {
+          UserStorage.saveSession(newUser);
+        } catch (err) {
+          console.error('Erro ao iniciar sessão após cadastro:', err);
+          throw new Error(
+            'Cadastro salvo, mas não foi possível iniciar a sessão. Tente entrar novamente.'
+          );
+        }
+        return newUser;
+      });
       setUser(newUser);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Erro ao cadastrar';
@@ -102,21 +126,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const logout = (): void => {
+  const logout = async (): Promise<void> => {
     try {
-      if (user && !getUserByEmail(user.email.toLowerCase())) {
-        const registeredUsers = UserStorage.loadUsers();
-        const existing = registeredUsers.find(
-          (u) => u.email.toLowerCase() === user.email.toLowerCase()
-        );
-        if (existing && existing.id !== user.id) {
-          throw new Error(
-            'O cadastro salvo possui um identificador diferente da sessão.'
-          );
+      await withLocalDataLock(() => {
+        const session = UserStorage.loadSession();
+        if (
+          (user &&
+            (!session ||
+              session.id !== user.id ||
+              session.role !== user.role)) ||
+          (!user && session)
+        ) {
+          throw new Error('A sessão foi alterada.');
         }
-        if (!existing) UserStorage.saveUsers([...registeredUsers, user]);
-      }
-      UserStorage.clearSession();
+        UserStorage.clearSession();
+      });
     } catch (error) {
       console.error('Erro ao encerrar sessão:', error);
       const message =

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { NewOccurrenceData, UserRole } from '@/types';
+import type { NewOccurrenceData, UserRole, Priority } from '@/types';
 import type {
   AttendanceChanges,
   Occurrence,
@@ -9,19 +9,27 @@ import type { User } from './user';
 
 export interface OccurrenceContextType {
   occurrences: Occurrence[];
+  assumeOccurrence: (
+    occurrenceId: number,
+    priority: Priority
+  ) => Promise<SaveAttendanceResult>;
   saveAttendance: (
-    occurrenceId: string,
+    occurrenceId: number,
     changes: AttendanceChanges,
     author: User
-  ) => SaveAttendanceResult;
-  addComment: (occurrenceId: string, text: string, author: User) => void;
+  ) => Promise<SaveAttendanceResult>;
+  addComment: (
+    occurrenceId: number,
+    text: string,
+    author: User
+  ) => Promise<void>;
   evaluateOccurrence: (
-    occurrenceId: string,
+    occurrenceId: number,
     rating: 1 | 2 | 3 | 4 | 5,
     comment: string | undefined,
     author: User
-  ) => void;
-  createOccurrence: (occurrence: NewOccurrenceData) => void;
+  ) => Promise<void>;
+  createOccurrence: (occurrence: NewOccurrenceData) => Promise<void>;
 }
 
 export interface ProtectedRouteProps {

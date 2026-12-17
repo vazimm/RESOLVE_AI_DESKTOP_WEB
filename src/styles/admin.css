@@ -79,6 +79,21 @@
   color: #788aa3;
   font-size: 12px;
 }
+.admin-empty {
+  text-align: center;
+  padding: 40px;
+  color: #7f8c8d;
+}
+.admin-occurrence-detail {
+  max-width: 900px;
+  display: grid;
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+.admin-occurrence-photo {
+  max-width: 100%;
+  max-height: 300px;
+}
 .attendance-form-container {
   display: grid;
   gap: 20px;
@@ -131,6 +146,28 @@
   }
   .dashboard-recent-item {
     flex-wrap: wrap;
+  }
+  .admin-table thead {
+    display: none;
+  }
+  .admin-table,
+  .admin-table table,
+  .admin-table tbody,
+  .admin-table tr,
+  .admin-table td {
+    display: block;
+    width: 100%;
+  }
+  .admin-table tr {
+    margin-bottom: 12px;
+  }
+  .admin-table td {
+    padding: 8px 16px;
+    overflow-wrap: anywhere;
+  }
+  .admin-table td::before {
+    content: attr(data-label) ': ';
+    font-weight: 600;
   }
 }
 

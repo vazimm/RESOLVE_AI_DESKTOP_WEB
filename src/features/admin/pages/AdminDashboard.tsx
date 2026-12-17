@@ -3,6 +3,7 @@ import { useOccurrence } from '@/app/providers';
 import { StatusBadge } from '@/components/StatusBadge';
 import type { Priority } from '@/types';
 import { getOccurrenceStats } from '../occurrenceStats';
+import { formatOccurrenceId } from '@/utils/occurrenceId';
 import '@/styles/admin.css';
 
 const priorityLabels: Record<Priority, string> = {
@@ -72,8 +73,10 @@ export default function AdminDashboard() {
                 <div>
                   <h3>{occurrence.title}</h3>
                   <p>
-                    #{occurrence.id} &nbsp;•&nbsp; Prioridade{' '}
-                    {priorityLabels[occurrence.priority]}
+                    {formatOccurrenceId(occurrence.id)} &nbsp;•&nbsp; Prioridade{' '}
+                    {occurrence.priority
+                      ? priorityLabels[occurrence.priority]
+                      : 'não definida'}
                   </p>
                 </div>
                 <StatusBadge status={occurrence.status} />
@@ -88,7 +91,7 @@ export default function AdminDashboard() {
           className="btn btn-primary"
           onClick={() => navigate('/admin/occurrences')}
         >
-          Ver todas as ocorrências
+          Ver minhas ocorrências
         </button>
         <button
           className="btn btn-secondary"

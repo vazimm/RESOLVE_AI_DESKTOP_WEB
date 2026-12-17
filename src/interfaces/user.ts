@@ -1,7 +1,7 @@
 import type { UserRole } from '@/types';
 
 export interface User {
-  id: string;
+  id: number;
   name: string;
   email: string;
   role: UserRole;
@@ -19,7 +19,7 @@ export interface AuthContextType {
     password: string,
     role?: UserRole
   ) => Promise<void>;
-  logout: () => void;
+  logout: () => Promise<void>;
   error: string | null;
 }
 

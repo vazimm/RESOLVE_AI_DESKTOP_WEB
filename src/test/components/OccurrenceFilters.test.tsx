@@ -9,6 +9,7 @@ import {
 import ManageOccurrences from '@/features/admin/pages/ManageOccurrences';
 import History from '@/features/occurrences/pages/History';
 import { mockInitialOccurrences } from '@/test/mocks/occurrences';
+import { UserStorage } from '@/utils/userStorage';
 import { mockUsers } from '@/test/mocks/users';
 import { filterOccurrences } from '@/hooks/useOccurrenceFilters';
 
@@ -17,7 +18,7 @@ afterEach(() => {
   localStorage.clear();
 });
 
-it.each([7, 30, 90])(
+it.each([3, 7, 15, 30, 90])(
   'inclui limites e exclui datas futuras em %s dias',
   (days) => {
     const now = new Date('2026-03-15T12:00:00.000Z').getTime();
@@ -25,10 +26,10 @@ it.each([7, 30, 90])(
     const start = now - days * 24 * 60 * 60 * 1000;
     const base = mockInitialOccurrences[0];
     const records = [
-      { ...base, id: 'antes', createdAt: new Date(start - 1) },
-      { ...base, id: 'limite', createdAt: new Date(start) },
-      { ...base, id: 'agora', createdAt: new Date(now) },
-      { ...base, id: 'futuro', createdAt: new Date(now + 1) },
+      { ...base, id: 1, createdAt: new Date(start - 1) },
+      { ...base, id: 2, createdAt: new Date(start) },
+      { ...base, id: 3, createdAt: new Date(now) },
+      { ...base, id: 4, createdAt: new Date(now + 1) },
     ];
     const filters = {
       search: '',
@@ -38,16 +39,16 @@ it.each([7, 30, 90])(
     };
     expect(
       filterOccurrences(records, filters).map((record) => record.id)
-    ).toEqual(['limite', 'agora']);
+    ).toEqual([2, 3]);
     jest.spyOn(Date, 'now').mockReturnValue(now + 1);
     expect(
       filterOccurrences(records, filters).map((record) => record.id)
-    ).toEqual(['agora', 'futuro']);
+    ).toEqual([3, 4]);
   }
 );
 
-it('encontra categoria legada pelo identificador canônico e rótulo', () => {
-  const record = { ...mockInitialOccurrences[0], category: 'outro' };
+it('encontra categoria pelo identificador e rótulo', () => {
+  const record = { ...mockInitialOccurrences[0], category: 'outros' };
   for (const search of ['outros', 'Outro']) {
     expect(
       filterOccurrences([record], {
@@ -61,10 +62,15 @@ it('encontra categoria legada pelo identificador canônico e rótulo', () => {
 });
 
 it('distribui os mocks entre os períodos disponíveis com histórico cronológico', () => {
+  jest
+    .spyOn(Date, 'now')
+    .mockReturnValue(
+      mockInitialOccurrences[0].createdAt.getTime() + 2 * 86400000
+    );
   for (const [days, ids] of [
-    [7, ['occ-001']],
-    [30, ['occ-001', 'occ-002']],
-    [90, ['occ-001', 'occ-002', 'occ-003']],
+    [7, [1]],
+    [30, [1, 2]],
+    [90, [1, 2, 3]],
   ] as const) {
     const filters = {
       search: '',
@@ -107,37 +113,40 @@ it.each([
       history: [],
     };
     const records = [
-      { ...base, id: 'target', title: 'Alvo principal' },
-      { ...base, id: 'wrong-search', title: 'Outro registro' },
+      { ...base, id: 1, title: 'Alvo principal' },
+      { ...base, id: 2, title: 'Outro registro' },
       {
         ...base,
-        id: 'wrong-status',
+        id: 3,
         title: 'Alvo outro status',
         status: 'concluido' as const,
       },
       {
         ...base,
-        id: 'wrong-period',
+        id: 4,
         title: 'Alvo antigo',
         createdAt: new Date(now - 60 * 24 * 60 * 60 * 1000),
       },
       {
         ...base,
-        id: 'wrong-priority',
+        id: 5,
         title: 'Alvo baixa prioridade',
         priority: 'baixa' as const,
       },
       {
         ...base,
-        id: 'other-user',
+        id: 6,
         title: 'Alvo outro usuário',
-        createdBy: { ...mockUsers[0], id: 'outro-usuario' },
+        createdById: 5,
       },
     ];
+    UserStorage.saveUsers([
+      { ...mockUsers[0], id: 5, email: 'outro@example.com' },
+    ]);
     localStorage.setItem('resolve-ai-occurrences', JSON.stringify(records));
     localStorage.setItem(
       'resolve-ai-auth-user',
-      JSON.stringify(role === 'user' ? mockUsers[0] : mockUsers[1])
+      JSON.stringify(role === 'user' ? mockUsers[0].id : mockUsers[1].id)
     );
     const user = userEvent.setup();
     render(
@@ -231,7 +240,7 @@ it.each([
   }
 );
 
-it.each(['id', 'title', 'description', 'category', 'location'] as const)(
+it.each(['title', 'description', 'category', 'location'] as const)(
   'pesquisa sem diferenciar maiúsculas no campo %s',
   (field) => {
     const occurrence = { ...mockInitialOccurrences[0], [field]: 'EncontrÁvel' };

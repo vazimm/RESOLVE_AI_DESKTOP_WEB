@@ -2,6 +2,10 @@ import { ProtectedRoute } from '@/app/providers';
 import AdminDashboard from '@/features/admin/pages/AdminDashboard';
 import AttendanceForm from '@/features/admin/pages/AttendanceForm';
 import ManageOccurrences from '@/features/admin/pages/ManageOccurrences';
+import ReviewOccurrences from '@/features/admin/pages/ReviewOccurrences';
+import ReviewOccurrence from '@/features/admin/pages/ReviewOccurrence';
+import FinishedOccurrences from '@/features/admin/pages/FinishedOccurrences';
+import FinishedOccurrenceDetails from '@/features/admin/pages/FinishedOccurrenceDetails';
 import Reports from '@/features/admin/pages/Reports';
 import { Login } from '@/features/auth/pages/Login';
 import { Signup } from '@/features/auth/pages/Signup';
@@ -75,6 +79,38 @@ const router = createBrowserRouter([
     element: (
       <ProtectedRoute requiredRole="admin">
         <AdminDashboard />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: '/admin/occurrences/review',
+    element: (
+      <ProtectedRoute requiredRole="admin">
+        <ReviewOccurrences />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: '/admin/occurrences/finished',
+    element: (
+      <ProtectedRoute requiredRole="admin">
+        <FinishedOccurrences />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: '/admin/occurrences/review/:id',
+    element: (
+      <ProtectedRoute requiredRole="admin">
+        <ReviewOccurrence />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: '/admin/occurrences/finished/:id',
+    element: (
+      <ProtectedRoute requiredRole="admin">
+        <FinishedOccurrenceDetails />
       </ProtectedRoute>
     ),
   },

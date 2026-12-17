@@ -4,22 +4,22 @@ Aplicação web do projeto **Resolve Aí**, desenvolvida com React, Vite e TypeS
 
 ## Tecnologias
 
-| Área | Tecnologia |
-| --- | --- |
-| Interface | React 19, CSS |
-| Build e desenvolvimento | Vite |
-| Linguagem | TypeScript (modo `strict`) |
-| Roteamento | React Router 7 |
-| Requisições HTTP | Axios |
-| Dados assíncronos e cache | TanStack Query 5 |
-| Formulários e validação | React Hook Form, Zod |
-| Testes | Jest, React Testing Library |
-| Qualidade de código | ESLint/oxlint, Prettier |
+| Área                      | Tecnologia                  |
+| ------------------------- | --------------------------- |
+| Interface                 | React 19, CSS               |
+| Build e desenvolvimento   | Vite                        |
+| Linguagem                 | TypeScript (modo `strict`)  |
+| Roteamento                | React Router 7              |
+| Requisições HTTP          | Axios                       |
+| Dados assíncronos e cache | TanStack Query 5            |
+| Formulários e validação   | React Hook Form, Zod        |
+| Testes                    | Jest, React Testing Library |
+| Qualidade de código       | ESLint/oxlint, Prettier     |
 
 ## Pré-requisitos e instalação
 
-- Node.js 18 ou superior, conforme documentação inicial do projeto.
-- npm 9 ou superior.
+- Node.js 24 LTS recomendado.
+- npm 11 recomendado; a versão 11.16.0 foi verificada com Node.js 24.
 
 ```bash
 # Após clonar o repositório, acesse a pasta do projeto
@@ -45,51 +45,50 @@ VITE_APP_NAME=Resolve Aí
 VITE_APP_VERSION=0.0.1
 ```
 
-Ajuste `VITE_API_URL` para o endereço da API utilizada no ambiente. O arquivo `.env` não deve ser versionado; mantenha `.env.example` como referência.
+O cliente Axios utiliza `VITE_API_URL` como URL base, com `http://localhost:3000/api` como padrão. `VITE_APP_NAME` e `VITE_APP_VERSION` estão reservadas para uso futuro e ainda não são utilizadas pela aplicação. O arquivo `.env` não deve ser versionado; mantenha `.env.example` como referência.
 
 ## Comandos
 
-| Comando | Finalidade |
-| --- | --- |
-| `npm run dev` | Iniciar servidor de desenvolvimento |
-| `npm run build` | Gerar build de produção |
-| `npm run preview` | Visualizar o build localmente |
-| `npm run typecheck` | Verificar tipos TypeScript |
+| Comando                  | Finalidade                                       |
+| ------------------------ | ------------------------------------------------ |
+| `npm run dev`            | Iniciar servidor de desenvolvimento              |
+| `npm run build`          | Gerar build de produção                          |
+| `npm run preview`        | Visualizar o build localmente                    |
+| `npm run typecheck`      | Verificar tipos TypeScript                       |
 | `npm run typecheck:test` | Verificar tipos dos testes e seu código de apoio |
-| `npm run lint` | Executar análise estática com Oxlint |
-| `npm run lint:eslint` | Executar análise estática com ESLint |
-| `npm run format` | Formatar o código com Prettier |
-| `npm test` | Executar os testes |
-| `npm run test:watch` | Executar testes em modo de observação |
-| `npm run test:coverage` | Gerar relatório de cobertura |
+| `npm run lint`           | Executar análise estática com Oxlint             |
+| `npm run lint:eslint`    | Executar análise estática com ESLint             |
+| `npm run format`         | Formatar o código com Prettier                   |
+| `npm test`               | Executar os testes                               |
+| `npm run test:watch`     | Executar testes em modo de observação            |
+| `npm run test:coverage`  | Gerar relatório de cobertura                     |
 
 ## Organização do código
 
 ```text
 src/
 ├── app/
-│   ├── layouts/              # Layouts compartilhados 
-│   ├── providers/            # QueryProvider e QueryClient
+│   ├── layouts/              # Layouts compartilhados
+│   ├── providers/            # Autenticação, ocorrências e Query
 │   └── router/               # Definição de rotas
-├── components/ui/            # Componentes de interface reutilizáveis 
+├── assets/                   # Imagens e outros recursos
+├── components/               # Componentes compartilhados
 ├── features/
-│   ├── auth/                 # Autenticação 
-│   ├── occurrences/          # Ocorrências 
-│   ├── history/              # Histórico 
-│   ├── reports/              # Relatórios 
-│   └── profile/              # Perfil 
-├── hooks/                    # Hooks compartilhados 
-├── interfaces/               # Interfaces TypeScript 
-├── schemas/                  # Esquemas Zod 
+│   ├── admin/                # Revisão, atendimento e relatórios
+│   ├── auth/                 # Autenticação
+│   ├── occurrences/          # Ocorrências e histórico
+│   └── profile/              # Perfil
+├── hooks/                    # Hooks compartilhados
+├── interfaces/               # Interfaces TypeScript
+├── schemas/                  # Esquemas Zod
 ├── services/api/             # Cliente Axios
 ├── styles/                   # Estilos globais e de componentes
 ├── test/                     # Testes, configuração e mocks compartilhados
-├── types/                    # Tipos compartilhados 
+├── types/                    # Tipos compartilhados
 ├── utils/                    # Utilitários
 ├── App.tsx                   # Componente raiz
 └── main.tsx                  # Entrada da aplicação
 ```
-
 
 ## Configuração da aplicação
 
@@ -107,13 +106,25 @@ Não há backend nesta etapa. A sessão, os usuários cadastrados e as ocorrênc
 
 No desenvolvimento, cada execução do Vite tem um identificador próprio. Ao abrir ou recarregar a aplicação após iniciar um novo servidor, as chaves locais do Resolve Aí (ocorrências, usuários, sessão e `auth_token`) são removidas e os dados simulados retornam ao estado inicial. Recarregamentos durante a mesma execução preservam os dados. O servidor não apaga dados enquanto o navegador está fechado: a limpeza ocorre na próxima abertura da aplicação. Essa regra não se aplica ao build de produção e não remove outras chaves da origem.
 
-As ocorrências são validadas ao carregar e salvar. Datas conhecidas são armazenadas em ISO 8601 e restauradas como `Date`, sem converter outros textos. Dados antigos em `metadata` e `solution` são preservados e usados como alternativa quando os campos principais estão ausentes. Se houver valores diferentes, os campos principais prevalecem e os valores antigos são mantidos. O responsável atual é identificado por `responsableId`. Dados inválidos não são apagados nem substituídos por mocks: a aplicação informa o erro. Uma falha de gravação impede que a alteração seja confirmada no estado.
+Alterações na versão do armazenamento podem invalidar dados experimentais incompatíveis, inclusive no build de produção.
+
+Usuários, ocorrências e eventos utilizam identificadores incrementais inteiros positivos compatíveis com o tipo `INTEGER` do PostgreSQL, com sequências independentes e relacionamentos por referências numéricas. O identificador da ocorrência é apresentado na interface no formato `OCC-{id}`.
+
+O histórico utiliza eventos tipados e preserva snapshots quando necessário à rastreabilidade. Comentários são representados como eventos históricos, enquanto avaliações e atendimentos integram os dados da ocorrência.
+
+A Web Locks API, quando disponível, auxilia na coordenação de operações concorrentes entre abas da mesma origem. Sem ela, não há garantia de exclusão mútua entre abas. Essa implementação é temporária e não oferece as garantias transacionais, relacionais e de segurança de um banco de dados.
+
+Com a futura integração ao backend e ao PostgreSQL, a geração de identificadores, a integridade referencial e a consistência das operações passarão a ser responsabilidades do servidor.
 
 Usuários podem criar ocorrências, anexar uma foto opcional e registrar comentários nos detalhes. Fotos são armazenadas localmente como dados de imagem; o limite de espaço depende do navegador e falhas são exibidas no formulário. O Histórico permite buscar e filtrar ocorrências e avaliar uma única vez as concluídas. Comentários e avaliações ficam associados à ocorrência e persistem entre recarregamentos.
 
-Administradores podem consultar indicadores e relatórios calculados a partir das ocorrências compartilhadas e abrir o atendimento de cada registro. O salvamento registra alterações efetivas de responsável, status e solução no histórico; cancelamentos exigem motivo e ocorrências finalizadas ficam em modo somente leitura. Os dados e atendimentos continuam sendo simulações locais.
+Administradores consultam a fila compartilhada de revisão e podem assumir uma ocorrência pendente, definindo sua prioridade. Depois, ela aparece na lista do responsável; somente esse ADMIN pode operar o atendimento. O salvamento registra alterações efetivas no histórico; cancelamentos exigem motivo e ocorrências finalizadas ficam em modo somente leitura.
 
-A persistência é local ao navegador e não sincroniza alterações concorrentes entre abas ou dispositivos. A integração futura exige autenticação, autorização e persistência reais no servidor.
+A página administrativa de ocorrências finalizadas reúne, para consulta, todas as concluídas e canceladas, inclusive sem responsável. O filtro temporal usa a data do evento de encerramento; registros sem esse evento permanecem visíveis quando nenhum período é selecionado.
+
+As listagens administrativas de revisão, atendimentos próprios e finalizadas são independentes. Revisão e detalhes de finalizadas abrem em páginas próprias; os filtros ficam na URL e são preservados ao voltar. O histórico do usuário e as listagens administrativas permitem pesquisar e filtrar por status, prioridade e período. Essas listagens não possuem paginação nem controle de ordenação.
+
+A persistência é local ao navegador e não sincroniza alterações entre dispositivos. A integração futura exige autenticação, autorização e persistência reais no servidor.
 
 ### TanStack Query
 
@@ -131,7 +142,7 @@ A infraestrutura utiliza Jest com `jsdom`, `ts-jest`, alias de importação e in
 
 - `src/test/utils/string.test.ts`: funções utilitárias.
 - `src/test/app/router/authRouting.test.tsx`: login, redirecionamentos e proteção por perfil.
-- `src/test/utils/storageUtils.test.ts`: validação e compatibilidade da persistência de ocorrências.
+- `src/test/utils/storageUtils.test.ts`: validação da persistência de ocorrências.
 
 Para trabalhar com testes em execução contínua:
 
@@ -139,10 +150,10 @@ Para trabalhar com testes em execução contínua:
 npm run test:watch
 ```
 
-Para verificar a cobertura:
+Para verificar a cobertura, use `--coverageDirectory` para escolher um diretório temporário fora do projeto:
 
-```bash
-npm run test:coverage
+```powershell
+npm run test:coverage -- --runInBand --coverageDirectory="<diretório temporário>"
 ```
 
 **Cobertura mínima considerada nesta documentação: 20%.** Esse limite é provisório e poderá ser elevado conforme a suíte de testes evoluir. A alteração da meta na documentação não modifica automaticamente o `coverageThreshold` de `jest.config.ts`.
@@ -150,11 +161,11 @@ npm run test:coverage
 ### Validação antes de um commit
 
 ```bash
+npm test -- --runInBand
 npm run typecheck
 npm run typecheck:test
 npm run lint
-npm test
-npm run test:coverage
+npm run lint:eslint
 npm run build
 ```
 
@@ -162,21 +173,17 @@ O comando `npm run format` pode ser utilizado para padronizar o código antes do
 
 ## Estado da implementação
 
-Na auditoria de **28/11/2026**, foram documentados os seguintes resultados:
+Na execução da suíte com cobertura em **17/12/2026**, foram obtidos os seguintes resultados:
 
-| Verificação | Resultado registrado |
-| --- | --- |
-| TypeScript | Sem erros |
-| Oxlint | Sem erros |
-| ESlint | Sem erros |
-| Testes | 156 testes aprovados em 11 suítes |
-| Cobertura de instruções (*statements*) | 85,86% |
-| Cobertura de ramificações (*branches*) | 79.95% |
-| Cobertura de funções | 80.00% |
-| Cobertura de linhas | 85,89% |
-| Build | Concluído |
+| Verificação                            | Resultado registrado              |
+| -------------------------------------- | --------------------------------- |
+| Testes                                 | 252 testes aprovados em 19 suítes |
+| Cobertura de instruções (_statements_) | 91,60%                            |
+| Cobertura de ramificações (_branches_) | 82,77%                            |
+| Cobertura de funções                   | 87,80%                            |
+| Cobertura de linhas                    | 91,81%                            |
 
-Os resultados refletem as últimas validações registradas no ambiente de desenvolvimento, incluindo a configuração atual do Jest. Não garantem o estado do repositório após alterações posteriores. Os percentuais de cobertura podem variar conforme a implementação e os arquivos incluídos na medição.
+Os resultados refletem essa execução com a configuração atual do Jest, que exclui os providers e a entrada principal da medição. Não garantem o estado do repositório após alterações posteriores. Os percentuais de cobertura podem variar conforme a implementação e os arquivos incluídos na medição.
 
 ### Estado atual
 

@@ -23,6 +23,37 @@ describe('AuthProvider', () => {
     expect(result.current.isAuthenticated).toBe(false);
   });
 
+  it('sincroniza troca e remoção da sessão feitas em outra aba', () => {
+    localStorage.setItem(
+      'resolve-ai-auth-user',
+      JSON.stringify(mockUsers[0].id)
+    );
+    const { result } = renderHook(() => useAuth(), { wrapper: AuthWrapper });
+    act(() => {
+      localStorage.setItem(
+        'resolve-ai-auth-user',
+        JSON.stringify(mockUsers[1].id)
+      );
+      window.dispatchEvent(
+        new StorageEvent('storage', {
+          key: 'resolve-ai-auth-user',
+          storageArea: localStorage,
+        })
+      );
+    });
+    expect(result.current.user?.id).toBe(mockUsers[1].id);
+    act(() => {
+      localStorage.removeItem('resolve-ai-auth-user');
+      window.dispatchEvent(
+        new StorageEvent('storage', {
+          key: 'resolve-ai-auth-user',
+          storageArea: localStorage,
+        })
+      );
+    });
+    expect(result.current.user).toBeNull();
+  });
+
   it('deve fazer login com credenciais válidas', async () => {
     const { result } = renderHook(() => useAuth(), { wrapper: AuthWrapper });
 
@@ -39,11 +70,9 @@ describe('AuthProvider', () => {
     const { result } = renderHook(() => useAuth(), { wrapper: AuthWrapper });
 
     await act(async () => {
-      try {
-        await result.current.login('naoexiste@example.com', 'anypassword');
-      } catch (err) {
-        expect(err).toBeDefined();
-      }
+      await expect(
+        result.current.login('naoexiste@example.com', 'anypassword')
+      ).rejects.toThrow('Email ou senha inválidos');
     });
 
     expect(result.current.user).toBeNull();
@@ -59,8 +88,8 @@ describe('AuthProvider', () => {
 
     expect(result.current.isAuthenticated).toBe(true);
 
-    act(() => {
-      result.current.logout();
+    await act(async () => {
+      await result.current.logout();
     });
 
     expect(result.current.user).toBeNull();
@@ -76,7 +105,7 @@ describe('AuthProvider', () => {
 
     const stored = localStorage.getItem('resolve-ai-auth-user');
     expect(stored).not.toBeNull();
-    expect(JSON.parse(stored!).email).toBe('joao@example.com');
+    expect(JSON.parse(stored!)).toBe(mockUsers[0].id);
   });
 
   it('deve restaurar usuário do localStorage', async () => {
@@ -115,10 +144,7 @@ describe('AuthProvider', () => {
     expect(result.current.user?.role).toBe('user');
   });
 
-  it('cadastra usuário mesmo quando randomUUID não está disponível', async () => {
-    const uuid = jest.spyOn(crypto, 'randomUUID').mockImplementation(() => {
-      throw new Error('randomUUID indisponível');
-    });
+  it('atribui um identificador numérico incremental ao cadastro', async () => {
     const { result } = renderHook(() => useAuth(), { wrapper: AuthWrapper });
     await act(async () => {
       await result.current.signup(
@@ -127,8 +153,7 @@ describe('AuthProvider', () => {
         'password123'
       );
     });
-    expect(result.current.user?.id).toMatch(/^user-[0-9a-f]{32}$/);
-    uuid.mockRestore();
+    expect(result.current.user?.id).toBe(3);
   });
 
   it('aceita qualquer senha na simulação e não a armazena', async () => {
@@ -154,7 +179,7 @@ describe('AuthProvider', () => {
       );
     });
     const id = result.current.user?.id;
-    act(() => result.current.logout());
+    await act(async () => result.current.logout());
     await act(async () => {
       await result.current.login('novo@example.com', 'password123');
     });
@@ -163,21 +188,6 @@ describe('AuthProvider', () => {
     expect(localStorage.getItem('resolve-ai-occurrences')).toBe(
       'dados preservados'
     );
-  });
-
-  it('preserva cadastro de uma sessão antiga antes de fazer logout', async () => {
-    const legacyUser = {
-      ...mockUsers[0],
-      id: 'legacy-user',
-      email: 'legacy@example.com',
-    };
-    localStorage.setItem('resolve-ai-auth-user', JSON.stringify(legacyUser));
-    const { result } = renderHook(() => useAuth(), { wrapper: AuthWrapper });
-    act(() => result.current.logout());
-    await act(async () => {
-      await result.current.login(legacyUser.email, 'password');
-    });
-    expect(result.current.user?.id).toBe('legacy-user');
   });
 
   it('não autentica se não for possível persistir a sessão', async () => {
@@ -214,17 +224,11 @@ describe('AuthProvider', () => {
     const { result } = renderHook(() => useAuth(), { wrapper: AuthWrapper });
 
     await act(async () => {
-      try {
-        await result.current.signup(
-          'Teste',
-          'joao@example.com',
-          'password',
-          'user'
-        );
-      } catch (err) {
-        expect(err).toBeDefined();
-      }
+      await expect(
+        result.current.signup('Teste', 'joao@example.com', 'password', 'user')
+      ).rejects.toThrow('Email já cadastrado');
     });
+    expect(result.current.user).toBeNull();
   });
 
   it('deve ter acesso admin do mockUsers', () => {

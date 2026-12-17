@@ -1,56 +1,16 @@
 import { useAuth, useOccurrence } from '@/app/providers';
 import { StatusBadge } from '@/components/StatusBadge';
 import { getCurrentResponsible } from '@/utils/responsibleUsers';
-import {
-  commentSchema,
-  occurrenceStatusSchema,
-  prioritySchema,
-} from '@/schemas';
-import type { HistoryEvent } from '@/interfaces';
-import type { HistoryEventType } from '@/types';
+import { commentSchema } from '@/schemas';
+import { HistoryTimeline } from '@/components/HistoryTimeline';
 import { hasEvaluation } from '@/utils/occurrenceRules';
-import { statusLabels } from '@/utils/statusTransitions';
-import { priorityLabels } from '@/utils/priorityLabels';
 import { getCategoryLabel } from '@/utils/categories';
 import { isStatusFinal } from '@/utils/statusTransitions';
+import { formatOccurrenceId, parseOccurrenceId } from '@/utils/occurrenceId';
+import { UserStorage } from '@/utils/userStorage';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import '@/styles/occurrences.css';
-
-const eventLabels: Record<HistoryEventType, string> = {
-  occurrence_created: 'Criação',
-  status_changed: 'Alteração de status',
-  priority_changed: 'Alteração de prioridade',
-  assignee_assigned: 'Atribuição de responsável',
-  assignee_changed: 'Alteração de responsável',
-  solution_updated: 'Atualização do atendimento',
-  comment_added: 'Comentário',
-  evaluated: 'Avaliação',
-  evaluation_updated: 'Atualização de avaliação',
-};
-
-function eventDetails(event: HistoryEvent): string | undefined {
-  if (event.type === 'priority_changed') {
-    const previous = prioritySchema.safeParse(event.metadata?.previousPriority);
-    const next = prioritySchema.safeParse(event.metadata?.newPriority);
-    if (previous.success && next.success)
-      return `${priorityLabels[previous.data]} → ${priorityLabels[next.data]}`;
-  }
-  if (event.type === 'status_changed') {
-    const previous = occurrenceStatusSchema.safeParse(
-      event.metadata?.previousStatus
-    );
-    const next = occurrenceStatusSchema.safeParse(event.metadata?.newStatus);
-    if (previous.success && next.success)
-      return `${statusLabels[previous.data]} → ${statusLabels[next.data]}`;
-  }
-  if (event.type === 'solution_updated') {
-    const previous = event.metadata?.previousSolution;
-    const next = event.metadata?.newSolution;
-    return `Antes: ${typeof previous === 'string' && previous ? previous : '—'} • Depois: ${typeof next === 'string' && next ? next : '—'}`;
-  }
-  return undefined;
-}
 
 export default function OccurrenceDetails() {
   const { id } = useParams<{ id: string }>();
@@ -59,7 +19,7 @@ export default function OccurrenceDetails() {
   const { occurrences, addComment } = useOccurrence();
 
   const occurrence = occurrences.find(
-    (o) => o.id === id && o.createdBy.id === user?.id
+    (o) => o.id === parseOccurrenceId(id) && o.createdById === user?.id
   );
 
   const [commentText, setCommentText] = useState('');
@@ -83,7 +43,7 @@ export default function OccurrenceDetails() {
     );
   }
 
-  const handleCommentSubmit = (e: React.FormEvent) => {
+  const handleCommentSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setCommentError('');
     setIsSubmitting(true);
@@ -98,7 +58,7 @@ export default function OccurrenceDetails() {
         );
         return;
       }
-      addComment(occurrence.id, validated.data.text, user);
+      await addComment(occurrence.id, validated.data.text, user);
       setCommentText('');
     } catch (error) {
       setCommentError(
@@ -138,7 +98,7 @@ export default function OccurrenceDetails() {
             }}
           >
             <div>
-              <h2>#{occurrence.id}</h2>
+              <h2>{formatOccurrenceId(occurrence.id)}</h2>
               <h3 style={{ marginTop: '8px' }}>{occurrence.title}</h3>
             </div>
             <StatusBadge status={occurrence.status} />
@@ -167,7 +127,8 @@ export default function OccurrenceDetails() {
           </div>
           <p>
             Registrada em: {occurrence.createdAt.toLocaleString('pt-BR')} por{' '}
-            {occurrence.createdBy.name}
+            {UserStorage.getUserById(occurrence.createdById)?.name ??
+              'Usuário indisponível'}
           </p>
           {responsibleName && (
             <p>
@@ -207,66 +168,12 @@ export default function OccurrenceDetails() {
             </div>
             <div>
               <strong>Prioridade:</strong>
-              <p>{occurrence.priority}</p>
+              <p>{occurrence.priority ?? 'Não definida'}</p>
             </div>
           </div>
         </div>
 
-        {/* History Card */}
-        <div className="card">
-          <h4>Histórico</h4>
-          <div
-            style={{ marginTop: '12px', maxHeight: '300px', overflowY: 'auto' }}
-          >
-            {occurrence.history && occurrence.history.length > 0 ? (
-              <ul style={{ listStyle: 'none', padding: 0 }}>
-                {occurrence.history
-                  .map((event, index) => ({ event, index }))
-                  .sort(
-                    (a, b) =>
-                      a.event.timestamp.getTime() -
-                        b.event.timestamp.getTime() || a.index - b.index
-                  )
-                  .map(({ event }) => (
-                    <li
-                      key={event.id}
-                      style={{
-                        padding: '12px',
-                        borderLeft: '3px solid #3498DB',
-                        marginBottom: '8px',
-                        backgroundColor: '#F8F9FA',
-                      }}
-                    >
-                      <div style={{ fontSize: '12px', color: '#7F8C8D' }}>
-                        {new Date(event.timestamp).toLocaleDateString('pt-BR')}{' '}
-                        —{' '}
-                        {new Date(event.timestamp).toLocaleTimeString('pt-BR')}
-                      </div>
-                      <div style={{ marginTop: '4px' }}>
-                        {event.description}
-                      </div>
-                      <div>{eventLabels[event.type]}</div>
-                      {eventDetails(event) && <div>{eventDetails(event)}</div>}
-                      {event.author && (
-                        <div
-                          style={{
-                            fontSize: '12px',
-                            color: '#95A5A6',
-                            marginTop: '4px',
-                          }}
-                        >
-                          {event.author.role === 'admin' ? '[ADMIN]' : '[USER]'}{' '}
-                          {event.author.name}
-                        </div>
-                      )}
-                    </li>
-                  ))}
-              </ul>
-            ) : (
-              <p style={{ color: '#95A5A6' }}>Nenhum evento registrado</p>
-            )}
-          </div>
-        </div>
+        <HistoryTimeline history={occurrence.history} />
 
         {/* Comment Form */}
         {!isStatusFinal(occurrence.status) && (

@@ -21,7 +21,7 @@ export function getOccurrenceStats(occurrences: Occurrence[]) {
 
   for (const occurrence of occurrences) {
     byStatus[occurrence.status]++;
-    byPriority[occurrence.priority]++;
+    if (occurrence.priority) byPriority[occurrence.priority]++;
     if (hasEvaluation(occurrence)) evaluated++;
     if (occurrence.rating !== undefined) ratings.push(occurrence.rating);
   }

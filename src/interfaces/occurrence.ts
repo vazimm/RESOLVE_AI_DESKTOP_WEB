@@ -1,5 +1,5 @@
-import type { OccurrenceStatus, Priority, HistoryEventType } from '@/types';
-import type { User } from './user';
+import type { OccurrenceStatus, Priority } from '@/types';
+import type { UserRole } from '@/types';
 
 export interface StatusChangedMetadata {
   previousStatus: OccurrenceStatus;
@@ -8,14 +8,14 @@ export interface StatusChangedMetadata {
 }
 
 export interface AssigneeAssignedMetadata {
-  assigneeId: string | number;
+  assigneeId: number;
   assigneeName: string;
 }
 
 export interface AssigneeChangedMetadata {
-  previousAssigneeId: string | number;
+  previousAssigneeId: number;
   previousAssigneeName: string;
-  newAssigneeId: string | number;
+  newAssigneeId: number;
   newAssigneeName: string;
 }
 
@@ -29,41 +29,53 @@ export interface EvaluatedMetadata {
   comment?: string;
 }
 
-export interface HistoryEvent {
-  id: string;
-  occurrenceId: string;
-  type: HistoryEventType;
+interface HistoryEventBase {
+  id: number;
+  occurrenceId: number;
   timestamp: Date;
-  author: User;
+  authorId: number;
+  authorSnapshot: { name: string; role: UserRole };
   description: string;
-  metadata?: Record<string, unknown>;
 }
 
+export type HistoryEvent = HistoryEventBase &
+  (
+    | {
+        type: 'occurrence_created';
+        metadata: { initialStatus: 'analise_pendente' };
+      }
+    | { type: 'status_changed'; metadata: StatusChangedMetadata }
+    | {
+        type: 'priority_changed';
+        metadata: { previousPriority: Priority | null; newPriority: Priority };
+      }
+    | { type: 'assignee_assigned'; metadata: AssigneeAssignedMetadata }
+    | { type: 'assignee_changed'; metadata: AssigneeChangedMetadata }
+    | { type: 'solution_updated'; metadata: SolutionUpdatedMetadata }
+    | { type: 'comment_added'; metadata: { comment: string } }
+    | { type: 'evaluated'; metadata: EvaluatedMetadata }
+  );
 export interface Occurrence {
-  id: string;
+  id: number;
   title: string;
   description: string;
   category: string;
   location: string;
   photoDataUrl?: string;
-  priority: Priority;
+  priority: Priority | null;
   status: OccurrenceStatus;
-  createdBy: User;
+  createdById: number;
   createdAt: Date;
-  responsableId?: string;
+  responsableId: number | null;
   solutionApplied?: string;
   history: HistoryEvent[];
   evaluated?: boolean;
   rating?: 1 | 2 | 3 | 4 | 5;
   evaluationComment?: string;
-  metadata?: {
-    category?: string;
-    priority?: Priority;
-  };
 }
 
 export interface AttendanceChanges {
-  responsable?: string;
+  responsable?: number;
   priority?: Priority;
   status?: OccurrenceStatus;
   solutionApplied?: string;

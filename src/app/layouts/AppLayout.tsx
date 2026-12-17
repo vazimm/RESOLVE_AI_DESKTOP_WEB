@@ -19,7 +19,12 @@ export function AppLayout({
     role === 'admin'
       ? [
           { to: '/admin/dashboard', label: 'Visão geral' },
-          { to: '/admin/occurrences', label: 'Ocorrências' },
+          { to: '/admin/occurrences/review', label: 'Revisar ocorrências' },
+          { to: '/admin/occurrences', label: 'Minhas ocorrências' },
+          {
+            to: '/admin/occurrences/finished',
+            label: 'Ocorrências finalizadas',
+          },
           { to: '/admin/reports', label: 'Relatórios' },
           { to: '/app/profile', label: 'Meu perfil' },
         ]
@@ -31,6 +36,12 @@ export function AppLayout({
         ];
 
   const isActive = (to: string) => {
+    if (
+      to === '/admin/occurrences' &&
+      (pathname.startsWith('/admin/occurrences/review') ||
+        pathname.startsWith('/admin/occurrences/finished'))
+    )
+      return false;
     if (to === '/app/occurrences') {
       return (
         pathname === to ||
@@ -40,10 +51,10 @@ export function AppLayout({
     return pathname === to || pathname.startsWith(`${to}/`);
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     setLogoutError('');
     try {
-      logout();
+      await logout();
       navigate('/login');
     } catch (error) {
       setLogoutError(

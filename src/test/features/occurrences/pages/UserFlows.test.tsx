@@ -7,6 +7,7 @@ import {
   ProtectedRoute,
 } from '@/app/providers';
 import { mockInitialOccurrences } from '@/test/mocks/occurrences';
+import { UserStorage } from '@/utils/userStorage';
 import { mockUsers } from '@/test/mocks/users';
 import { OccurrenceStorage } from '@/utils/storageUtils';
 import { statusLabels } from '@/utils/statusTransitions';
@@ -111,7 +112,7 @@ async function fillNewOccurrence(user: ReturnType<typeof userEvent.setup>) {
 
 beforeEach(() => {
   localStorage.clear();
-  localStorage.setItem('resolve-ai-auth-user', JSON.stringify(mockUsers[0]));
+  localStorage.setItem('resolve-ai-auth-user', JSON.stringify(mockUsers[0].id));
 });
 
 afterEach(() => {
@@ -122,7 +123,7 @@ afterEach(() => {
 it('aplica a variante visual de cada status no histórico', () => {
   const pending = {
     ...mockInitialOccurrences[1],
-    id: 'pending-status',
+    id: 99,
     title: 'Ocorrência pendente',
     status: 'analise_pendente' as const,
     history: [],
@@ -198,7 +199,7 @@ it('valida e cria ocorrência com foto, persistindo detalhes após remontar', as
   const created = OccurrenceStorage.load()![0];
   expect(created.status).toBe('analise_pendente');
   expect(created.history[0].type).toBe('occurrence_created');
-  expect(created.history[0].author.id).toBe(mockUsers[0].id);
+  expect(created.history[0].authorId).toBe(mockUsers[0].id);
   expect(created.photoDataUrl).toMatch(/^data:image\/png;base64,/);
 
   await user.click(
@@ -222,6 +223,7 @@ it('oferece as categorias canônicas e cria sem foto usando outros', async () =>
   localStorage.setItem('resolve-ai-occurrences', '[]');
   const user = userEvent.setup();
   renderUserApp('/app/occurrences/new');
+  expect(screen.queryByLabelText('Prioridade')).not.toBeInTheDocument();
   expect(
     within(screen.getByLabelText(/Categoria/))
       .getAllByRole('option')
@@ -242,14 +244,21 @@ it('oferece as categorias canônicas e cria sem foto usando outros', async () =>
   expect(OccurrenceStorage.load()![0].photoDataUrl).toBeUndefined();
 });
 
-it('apresenta a categoria legada outro como Outros', () => {
-  const occurrence = { ...mockInitialOccurrences[0], category: 'outro' };
+it('apresenta a categoria outros como Outros', () => {
+  const occurrence = { ...mockInitialOccurrences[0], category: 'outros' };
   OccurrenceStorage.save([occurrence]);
   const list = renderUserApp('/app/occurrences');
   expect(screen.getByText('Outros')).toBeInTheDocument();
   list.unmount();
   renderUserApp(`/app/occurrences/${occurrence.id}`);
   expect(screen.getByText('Outros')).toBeInTheDocument();
+});
+
+it('apresenta prioridade não definida no histórico', () => {
+  const occurrence = { ...mockInitialOccurrences[0], priority: null };
+  OccurrenceStorage.save([occurrence]);
+  renderUserApp('/app/history');
+  expect(screen.getByText('Não definida')).toBeInTheDocument();
 });
 
 it.each([
@@ -373,6 +382,7 @@ it.each(['concluido', 'cancelado'] as const)(
           ...mockInitialOccurrences[0].history[0],
           type: 'comment_added' as const,
           description: 'Comentário anterior',
+          metadata: { comment: 'Comentário anterior' },
         },
       ],
     };
@@ -394,19 +404,19 @@ it('valida, ordena e persiste comentários no histórico da ocorrência', async 
     history: [
       {
         ...event,
-        id: 'later-a',
+        id: 101,
         description: 'Mesmo instante A',
         timestamp: time,
       },
       {
         ...event,
-        id: 'later-b',
+        id: 102,
         description: 'Mesmo instante B',
         timestamp: time,
       },
       {
         ...event,
-        id: 'earlier',
+        id: 103,
         description: 'Evento anterior',
         timestamp: new Date('2024-01-01T10:00:00.000Z'),
       },
@@ -414,7 +424,7 @@ it('valida, ordena e persiste comentários no histórico da ocorrência', async 
   };
   localStorage.setItem('resolve-ai-occurrences', JSON.stringify([occurrence]));
   const user = userEvent.setup();
-  const view = renderUserApp('/app/occurrences/occ-001');
+  const view = renderUserApp('/app/occurrences/1');
   const entries = screen.getAllByRole('listitem');
   expect(entries.map((entry) => entry.textContent)).toEqual([
     expect.stringContaining('Evento anterior'),
@@ -433,14 +443,17 @@ it('valida, ordena e persiste comentários no histórico da ocorrência', async 
   expect(input).toHaveValue('');
   expect(screen.getByText('[USER] Comentário do usuário')).toBeInTheDocument();
   const stored = OccurrenceStorage.load()![0].history.at(-1)!;
-  expect(stored.author.id).toBe(mockUsers[0].id);
+  expect(stored.authorId).toBe(mockUsers[0].id);
   expect(stored.timestamp).toBeInstanceOf(Date);
   view.unmount();
-  renderUserApp('/app/occurrences/occ-001');
+  renderUserApp('/app/occurrences/1');
   expect(screen.getByText('[USER] Comentário do usuário')).toBeInTheDocument();
 });
 
 it('avalia apenas pelo histórico, persiste e bloqueia segunda avaliação', async () => {
+  UserStorage.saveUsers([
+    { ...mockUsers[0], id: 6, email: 'outro@example.com' },
+  ]);
   const concluded = {
     ...mockInitialOccurrences[2],
     evaluated: false,
@@ -448,9 +461,9 @@ it('avalia apenas pelo histórico, persiste e bloqueia segunda avaliação', asy
   };
   const foreign = {
     ...concluded,
-    id: 'outra',
+    id: 99,
     title: 'Ocorrência de outra pessoa',
-    createdBy: { ...mockUsers[0], id: 'outro' },
+    createdById: 6,
     history: [],
   };
   localStorage.setItem(
@@ -519,12 +532,15 @@ it('oferece uma ocorrência concluída para avaliação nos dados iniciais', () 
 });
 
 it('não expõe detalhes de ocorrência de outro usuário', () => {
+  UserStorage.saveUsers([
+    { ...mockUsers[0], id: 6, email: 'outro@example.com' },
+  ]);
   const foreign = {
     ...mockInitialOccurrences[0],
-    createdBy: { ...mockUsers[0], id: 'outro' },
+    createdById: 6,
   };
   localStorage.setItem('resolve-ai-occurrences', JSON.stringify([foreign]));
-  renderUserApp('/app/occurrences/occ-001');
+  renderUserApp('/app/occurrences/1');
   expect(
     screen.getByRole('heading', { name: 'Ocorrência não encontrada' })
   ).toBeInTheDocument();
@@ -540,7 +556,7 @@ it('informa ocorrência inexistente na avaliação por URL direta', () => {
 
 it('informa falha ao gravar comentário e mantém o texto digitado', async () => {
   const user = userEvent.setup();
-  renderUserApp('/app/occurrences/occ-001');
+  renderUserApp('/app/occurrences/1');
   const input = screen.getByLabelText('Adicionar comentário');
   await user.type(input, 'Não perder este texto');
   jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
@@ -642,4 +658,23 @@ it('combina busca, status e período no histórico', async () => {
     'em_atendimento'
   );
   expect(screen.getByText('Nenhuma ocorrência encontrada')).toBeInTheDocument();
+});
+
+it('permite pesquisar e abrir uma ocorrência pelo número exibido', async () => {
+  localStorage.setItem(
+    'resolve-ai-occurrences',
+    JSON.stringify([mockInitialOccurrences[0]])
+  );
+  const user = userEvent.setup();
+  const view = renderUserApp('/app/history');
+  await user.type(screen.getByLabelText('Buscar ocorrência:'), 'OCC-1');
+  expect(screen.getByText('OCC-1')).toBeInTheDocument();
+  await user.click(
+    screen.getByRole('button', { name: 'Visualizar detalhes da ocorrência' })
+  );
+  expect(screen.getByRole('heading', { name: 'OCC-1' })).toBeInTheDocument();
+  view.unmount();
+  renderUserApp('/app/occurrences/1');
+  expect(screen.getByRole('heading', { name: 'OCC-1' })).toBeInTheDocument();
+  expect(OccurrenceStorage.load()![0].id).toBe(1);
 });

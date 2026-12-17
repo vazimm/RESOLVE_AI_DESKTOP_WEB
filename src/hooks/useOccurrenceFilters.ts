@@ -2,6 +2,10 @@ import { useState } from 'react';
 import type { Occurrence, OccurrenceFilterValues } from '@/interfaces';
 import type { OccurrenceFilterField } from '@/types';
 import { getCategoryLabel } from '@/utils/categories';
+import {
+  normalizeSearch,
+  parseOccurrenceSearch,
+} from '@/utils/occurrenceSearch';
 
 const emptyFilters: OccurrenceFilterValues = {
   search: '',
@@ -31,29 +35,38 @@ export function useOccurrenceFilters() {
 
 export function filterOccurrences(
   occurrences: Occurrence[],
-  filters: OccurrenceFilterValues
+  filters: OccurrenceFilterValues,
+  options?: {
+    getPeriodDate?: (occurrence: Occurrence) => Date | undefined;
+    getSearchValues?: (occurrence: Occurrence) => string[];
+  }
 ): Occurrence[] {
-  const query = filters.search.trim().toLocaleLowerCase('pt-BR');
+  const query = parseOccurrenceSearch(filters.search);
   const now = Date.now();
   const since = filters.period.days
     ? now - Number(filters.period.days) * 24 * 60 * 60 * 1000
     : null;
-  return occurrences.filter(
-    (occurrence) =>
+  return occurrences.filter((occurrence) => {
+    const date = options?.getPeriodDate
+      ? options.getPeriodDate(occurrence)
+      : occurrence.createdAt;
+    return (
       (!filters.status || occurrence.status === filters.status) &&
       (!filters.priority || occurrence.priority === filters.priority) &&
       (since === null ||
-        (occurrence.createdAt.getTime() >= since &&
-          occurrence.createdAt.getTime() <= now)) &&
-      (!query ||
+        (date !== undefined &&
+          date.getTime() >= since &&
+          date.getTime() <= now)) &&
+      (query.id === undefined || occurrence.id === query.id) &&
+      (!query.text ||
         [
-          occurrence.id,
           occurrence.title,
           occurrence.description,
           occurrence.category,
           getCategoryLabel(occurrence.category),
-          occurrence.category === 'outro' ? 'outros' : occurrence.category,
           occurrence.location,
-        ].some((value) => value.toLocaleLowerCase('pt-BR').includes(query)))
-  );
+          ...(options?.getSearchValues?.(occurrence) ?? []),
+        ].some((value) => normalizeSearch(value).includes(query.text)))
+    );
+  });
 }

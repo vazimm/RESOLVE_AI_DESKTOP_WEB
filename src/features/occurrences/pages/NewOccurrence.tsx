@@ -41,7 +41,6 @@ export default function NewOccurrence() {
     description: '',
     category: '',
     location: '',
-    priority: 'media',
   });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -108,7 +107,7 @@ export default function NewOccurrence() {
         }
       }
 
-      createOccurrence({
+      await createOccurrence({
         ...validatedData,
         photoDataUrl,
         createdBy: user,
@@ -197,25 +196,6 @@ export default function NewOccurrence() {
               </select>
               {errors.category && (
                 <span className="error-message">{errors.category}</span>
-              )}
-            </div>
-
-            <div className="form-group">
-              <label htmlFor="priority">Prioridade *</label>
-              <select
-                id="priority"
-                name="priority"
-                value={formData.priority}
-                onChange={handleChange}
-                required
-              >
-                <option value="baixa">Baixa</option>
-                <option value="media">Média</option>
-                <option value="alta">Alta</option>
-                <option value="critica">Crítica</option>
-              </select>
-              {errors.priority && (
-                <span className="error-message">{errors.priority}</span>
               )}
             </div>
           </div>

@@ -9,6 +9,7 @@ import {
 } from '@/hooks/useOccurrenceFilters';
 import { canEvaluateOccurrence, hasEvaluation } from '@/utils/occurrenceRules';
 import { isStatusFinal } from '@/utils/statusTransitions';
+import { formatOccurrenceId } from '@/utils/occurrenceId';
 import '@/styles/occurrences.css';
 
 export default function History() {
@@ -36,15 +37,15 @@ export default function History() {
   }
 
   const userOccurrences = filterOccurrences(
-    occurrences.filter((occ) => occ.createdBy.id === user.id),
+    occurrences.filter((occ) => occ.createdById === user.id),
     filters.values
   );
 
-  const handleViewDetails = (id: string) => {
+  const handleViewDetails = (id: number) => {
     navigate(`/app/occurrences/${id}`);
   };
 
-  const handleEvaluate = (id: string) => {
+  const handleEvaluate = (id: number) => {
     navigate(`/app/occurrences/${id}/evaluate`);
   };
 
@@ -82,7 +83,9 @@ export default function History() {
                   }}
                 >
                   <div style={{ flex: 1 }}>
-                    <h4 style={{ marginTop: 0 }}>#{occurrence.id}</h4>
+                    <h4 style={{ marginTop: 0 }}>
+                      {formatOccurrenceId(occurrence.id)}
+                    </h4>
                     <p
                       style={{
                         marginTop: '8px',
@@ -105,19 +108,17 @@ export default function History() {
                       }}
                     >
                       <StatusBadge status={occurrence.status} />
-                      {occurrence.priority && (
-                        <span
-                          style={{
-                            padding: '4px 8px',
-                            backgroundColor: '#E8F4F8',
-                            borderRadius: '4px',
-                            fontSize: '12px',
-                            color: '#2C3E50',
-                          }}
-                        >
-                          {occurrence.priority}
-                        </span>
-                      )}
+                      <span
+                        style={{
+                          padding: '4px 8px',
+                          backgroundColor: '#E8F4F8',
+                          borderRadius: '4px',
+                          fontSize: '12px',
+                          color: '#2C3E50',
+                        }}
+                      >
+                        {occurrence.priority ?? 'Não definida'}
+                      </span>
                     </div>
                   </div>
                 </div>

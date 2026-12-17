@@ -1,27 +1,15 @@
 import type { HistoryEvent, User } from '@/interfaces';
 import type { OccurrenceStatus, Priority } from '@/types';
 import { generateStatusChangeDescription } from './statusTransitions';
+import { nextSequenceId } from './sequence';
+import { storageKeys } from './storageKeys';
 
-export function generateEventId(): string {
-  return `evt-${generateId()}`;
-}
-
-export function generateOccurrenceId(): string {
-  return `occ-${generateId()}`;
-}
-
-export function generateUserId(): string {
-  return `user-${generateId()}`;
-}
-
-function generateId(): string {
-  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
-    byte.toString(16).padStart(2, '0')
-  ).join('');
+export function generateEventId(): number {
+  return nextSequenceId(storageKeys.eventSequence);
 }
 
 export function createOccurrenceCreatedEvent(
-  occurrenceId: string,
+  occurrenceId: number,
   author: User
 ): HistoryEvent {
   return {
@@ -29,14 +17,15 @@ export function createOccurrenceCreatedEvent(
     occurrenceId,
     type: 'occurrence_created',
     timestamp: new Date(),
-    author,
+    authorId: author.id,
+    authorSnapshot: { name: author.name, role: author.role },
     description: 'Solicitação registrada',
     metadata: { initialStatus: 'analise_pendente' },
   };
 }
 
 export function createStatusChangeEvent(
-  occurrenceId: string,
+  occurrenceId: number,
   previousStatus: OccurrenceStatus,
   newStatus: OccurrenceStatus,
   author: User,
@@ -47,7 +36,8 @@ export function createStatusChangeEvent(
     occurrenceId,
     type: 'status_changed',
     timestamp: new Date(),
-    author,
+    authorId: author.id,
+    authorSnapshot: { name: author.name, role: author.role },
     description: generateStatusChangeDescription(newStatus, reason),
     metadata: {
       previousStatus,
@@ -58,8 +48,8 @@ export function createStatusChangeEvent(
 }
 
 export function createPriorityChangeEvent(
-  occurrenceId: string,
-  previousPriority: Priority,
+  occurrenceId: number,
+  previousPriority: Priority | null,
   newPriority: Priority,
   author: User
 ): HistoryEvent {
@@ -68,15 +58,16 @@ export function createPriorityChangeEvent(
     occurrenceId,
     type: 'priority_changed',
     timestamp: new Date(),
-    author,
+    authorId: author.id,
+    authorSnapshot: { name: author.name, role: author.role },
     description: 'Prioridade alterada',
     metadata: { previousPriority, newPriority },
   };
 }
 
 export function createAssigneeAssignedEvent(
-  occurrenceId: string,
-  assigneeId: string | number,
+  occurrenceId: number,
+  assigneeId: number,
   assigneeName: string,
   author: User
 ): HistoryEvent {
@@ -85,7 +76,8 @@ export function createAssigneeAssignedEvent(
     occurrenceId,
     type: 'assignee_assigned',
     timestamp: new Date(),
-    author,
+    authorId: author.id,
+    authorSnapshot: { name: author.name, role: author.role },
     description: `Responsável designado: ${assigneeName}`,
     metadata: {
       assigneeId,
@@ -95,10 +87,10 @@ export function createAssigneeAssignedEvent(
 }
 
 export function createAssigneeChangedEvent(
-  occurrenceId: string,
-  previousAssigneeId: string | number,
+  occurrenceId: number,
+  previousAssigneeId: number,
   previousAssigneeName: string,
-  newAssigneeId: string | number,
+  newAssigneeId: number,
   newAssigneeName: string,
   author: User
 ): HistoryEvent {
@@ -107,7 +99,8 @@ export function createAssigneeChangedEvent(
     occurrenceId,
     type: 'assignee_changed',
     timestamp: new Date(),
-    author,
+    authorId: author.id,
+    authorSnapshot: { name: author.name, role: author.role },
     description: `Responsável alterado de ${previousAssigneeName} para ${newAssigneeName}`,
     metadata: {
       previousAssigneeId,
@@ -119,7 +112,7 @@ export function createAssigneeChangedEvent(
 }
 
 export function createSolutionUpdatedEvent(
-  occurrenceId: string,
+  occurrenceId: number,
   previousSolution: string | undefined,
   newSolution: string | undefined,
   author: User
@@ -129,7 +122,8 @@ export function createSolutionUpdatedEvent(
     occurrenceId,
     type: 'solution_updated',
     timestamp: new Date(),
-    author,
+    authorId: author.id,
+    authorSnapshot: { name: author.name, role: author.role },
     description: 'Solução aplicada atualizada',
     metadata: {
       previousSolution,
@@ -139,7 +133,7 @@ export function createSolutionUpdatedEvent(
 }
 
 export function createCommentEvent(
-  occurrenceId: string,
+  occurrenceId: number,
   text: string,
   author: User
 ): HistoryEvent {
@@ -148,7 +142,8 @@ export function createCommentEvent(
     occurrenceId,
     type: 'comment_added',
     timestamp: new Date(),
-    author,
+    authorId: author.id,
+    authorSnapshot: { name: author.name, role: author.role },
     description: `[${author.role.toUpperCase()}] ${text}`,
     metadata: {
       comment: text,
@@ -157,7 +152,7 @@ export function createCommentEvent(
 }
 
 export function createEvaluatedEvent(
-  occurrenceId: string,
+  occurrenceId: number,
   rating: 1 | 2 | 3 | 4 | 5,
   comment: string | undefined,
   author: User
@@ -167,7 +162,8 @@ export function createEvaluatedEvent(
     occurrenceId,
     type: 'evaluated',
     timestamp: new Date(),
-    author,
+    authorId: author.id,
+    authorSnapshot: { name: author.name, role: author.role },
     description: `Avaliação: ${rating} estrelas${comment ? ` - ${comment}` : ''}`,
     metadata: {
       rating,

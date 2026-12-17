@@ -40,7 +40,7 @@ describe('AppLayout', () => {
     async (index) => {
       localStorage.setItem(
         'resolve-ai-auth-user',
-        JSON.stringify(mockUsers[index])
+        JSON.stringify(mockUsers[index].id)
       );
       localStorage.setItem('resolve-ai-occurrences', 'dados preservados');
       const user = userEvent.setup();
@@ -80,7 +80,7 @@ describe('AppLayout', () => {
   );
 
   it('informa falha de logout na sidebar e mantém a sessão', async () => {
-    const session = JSON.stringify(mockUsers[0]);
+    const session = JSON.stringify(mockUsers[0].id);
     localStorage.setItem('resolve-ai-auth-user', session);
     const user = userEvent.setup();
     jest.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
@@ -135,7 +135,10 @@ describe('AppLayout', () => {
       'page'
     );
     expect(
-      screen.queryByRole('link', { name: 'Minhas ocorrências' })
-    ).not.toBeInTheDocument();
+      screen.getByRole('link', { name: 'Minhas ocorrências' })
+    ).toHaveAttribute('href', '/admin/occurrences');
+    expect(
+      screen.getByRole('link', { name: 'Revisar ocorrências' })
+    ).toHaveAttribute('href', '/admin/occurrences/review');
   });
 });

@@ -1,6 +1,7 @@
 import { useAuth, useOccurrence } from '@/app/providers';
 import { StatusBadge } from '@/components/StatusBadge';
 import { getCategoryLabel } from '@/utils/categories';
+import { formatOccurrenceId } from '@/utils/occurrenceId';
 import { useNavigate } from 'react-router-dom';
 import '@/styles/occurrences.css';
 
@@ -9,9 +10,7 @@ export function MyOccurrences() {
   const { user } = useAuth();
   const { occurrences } = useOccurrence();
 
-  const userOccurrences = occurrences.filter(
-    (o) => o.createdBy.id === user?.id
-  );
+  const userOccurrences = occurrences.filter((o) => o.createdById === user?.id);
 
   return (
     <div className="occurrences-container">
@@ -80,14 +79,16 @@ export function MyOccurrences() {
                 <div className="occurrence-info">
                   <p className="description">{occ.description}</p>
                   <div className="meta">
-                    <span>#{occ.id}</span>
+                    <span>{formatOccurrenceId(occ.id)}</span>
                     <span className="category">
                       {getCategoryLabel(occ.category)}
                     </span>
                     <span className="location">{occ.location}</span>
                     <span className={`priority priority-${occ.priority}`}>
-                      {occ.priority.charAt(0).toUpperCase() +
-                        occ.priority.slice(1)}
+                      {occ.priority
+                        ? occ.priority.charAt(0).toUpperCase() +
+                          occ.priority.slice(1)
+                        : 'Não definida'}
                     </span>
                   </div>
                 </div>

@@ -8,8 +8,18 @@ export function OccurrenceFilters({
   values,
   onChange,
   onClear,
+  periodOptions = [7, 30, 90],
+  statusOptions,
+  statusLabelsOverride,
+  allStatusesLabel = 'Todos os status',
 }: OccurrenceFiltersProps) {
   const id = useId();
+  const selectableStatuses = statusOptions
+    ? statusOptions.map((value) => ({
+        value,
+        label: statusLabelsOverride?.[value] ?? statusLabels[value],
+      }))
+    : Object.entries(statusLabels).map(([value, label]) => ({ value, label }));
 
   return (
     <div className="filter-bar occurrence-filters">
@@ -32,8 +42,8 @@ export function OccurrenceFilters({
         value={values.status}
         onChange={(event) => onChange('status', event.target.value)}
       >
-        <option value="">Todos os status</option>
-        {Object.entries(statusLabels).map(([value, label]) => (
+        <option value="">{allStatusesLabel}</option>
+        {selectableStatuses.map(({ value, label }) => (
           <option key={value} value={value}>
             {label}
           </option>
@@ -46,9 +56,11 @@ export function OccurrenceFilters({
         onChange={(event) => onChange('period', event.target.value)}
       >
         <option value="">Todos</option>
-        <option value="7">Últimos 7 dias</option>
-        <option value="30">Últimos 30 dias</option>
-        <option value="90">Últimos 90 dias</option>
+        {periodOptions.map((days) => (
+          <option key={days} value={days}>
+            Últimos {days} dias
+          </option>
+        ))}
       </select>
       <label htmlFor={`${id}-priority`}>Prioridade:</label>
       <select
