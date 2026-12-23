@@ -80,7 +80,7 @@ export default function OccurrenceDetails() {
       <header className="occurrences-header">
         <h1>Detalhes da Ocorrência</h1>
         <button
-          className="btn btn-secondary"
+          className="btn btn-secondary desktop-detail-back"
           onClick={() => navigate('/app/occurrences')}
         >
           ← Voltar
@@ -233,6 +233,12 @@ export default function OccurrenceDetails() {
           )}
         </div>
       </div>
+      <button
+        className="btn btn-secondary mobile-detail-back"
+        onClick={() => navigate('/app/occurrences')}
+      >
+        ← Voltar
+      </button>
     </div>
   );
 }

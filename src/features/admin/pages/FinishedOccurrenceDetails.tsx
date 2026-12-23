@@ -38,7 +38,7 @@ export default function FinishedOccurrenceDetails() {
           <h1>Detalhes da ocorrência finalizada</h1>
           <p>Consulta somente leitura.</p>
         </div>
-        <button type="button" className="btn btn-secondary" onClick={back}>
+        <button type="button" className="btn btn-secondary desktop-detail-back" onClick={back}>
           Voltar para finalizadas
         </button>
       </header>
@@ -110,6 +110,9 @@ export default function FinishedOccurrenceDetails() {
         </div>
         <HistoryTimeline history={occurrence.history} />
       </section>
+      <button type="button" className="btn btn-secondary mobile-detail-back" onClick={back}>
+        Voltar para finalizadas
+      </button>
     </div>
   );
 }

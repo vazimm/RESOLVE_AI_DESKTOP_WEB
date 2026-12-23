@@ -122,7 +122,7 @@ Administradores consultam a fila compartilhada de revisão e podem assumir uma o
 
 A página administrativa de ocorrências finalizadas reúne, para consulta, todas as concluídas e canceladas, inclusive sem responsável. O filtro temporal usa a data do evento de encerramento; registros sem esse evento permanecem visíveis quando nenhum período é selecionado.
 
-As listagens administrativas de revisão, atendimentos próprios e finalizadas são independentes. Revisão e detalhes de finalizadas abrem em páginas próprias; os filtros ficam na URL e são preservados ao voltar. O histórico do usuário e as listagens administrativas permitem pesquisar e filtrar por status, prioridade e período. Essas listagens não possuem paginação nem controle de ordenação.
+As listagens administrativas de revisão, atendimentos próprios e finalizadas são independentes. Revisão e detalhes de finalizadas abrem em páginas próprias; os filtros ficam na URL e são preservados ao voltar. O histórico do usuário e as listagens administrativas permitem pesquisar e filtrar por status, prioridade e período e exibem cinco registros por página no desktop e no mobile. Não há controle de ordenação. As páginas home admin e home user apresentam as três ocorrências mais recentes, sem paginação.
 
 A persistência é local ao navegador e não sincroniza alterações entre dispositivos. A integração futura exige autenticação, autorização e persistência reais no servidor.
 

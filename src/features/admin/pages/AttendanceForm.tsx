@@ -192,7 +192,7 @@ function AttendanceFormContent() {
           <p>{occurrence.title}</p>
         </div>
         <button
-          className="btn btn-secondary"
+          className="btn btn-secondary attendance-desktop-back"
           onClick={() => navigate({ pathname: '/admin/occurrences', search })}
         >
           ← Voltar

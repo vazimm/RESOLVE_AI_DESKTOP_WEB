@@ -22,7 +22,7 @@ export default function Reports() {
           <p>Visão consolidada dos atendimentos e resultados.</p>
         </div>
         <button
-          className="btn btn-secondary"
+          className="btn btn-secondary reports-desktop-back"
           onClick={() => navigate('/admin/dashboard')}
         >
           ← Voltar
@@ -119,11 +119,11 @@ export default function Reports() {
             <tbody>
               {recentOccurrences.map((o) => (
                 <tr key={o.id} style={{ borderTop: '1px solid #ECF0F1' }}>
-                  <td>{formatOccurrenceId(o.id)}</td>
-                  <td>{o.title.substring(0, 30)}</td>
-                  <td>{o.priority ?? 'Não definida'}</td>
-                  <td>{statusLabels[o.status]}</td>
-                  <td style={{ textAlign: 'center' }}>
+                  <td data-label="ID">{formatOccurrenceId(o.id)}</td>
+                  <td data-label="Título">{o.title.substring(0, 30)}</td>
+                  <td data-label="Prioridade">{o.priority ?? 'Não definida'}</td>
+                  <td data-label="Status">{statusLabels[o.status]}</td>
+                  <td data-label="Avaliação" style={{ textAlign: 'center' }}>
                     {o.rating !== undefined ? `${o.rating}★` : '—'}
                   </td>
                 </tr>
@@ -131,6 +131,9 @@ export default function Reports() {
             </tbody>
           </table>
         </div>
+        <button className="btn btn-secondary reports-mobile-home" onClick={() => navigate('/admin/dashboard')}>
+          Home
+        </button>
       </div>
     </div>
   );

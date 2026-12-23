@@ -3,6 +3,8 @@ import { StatusBadge } from '@/components/StatusBadge';
 import { formatOccurrenceId } from '@/utils/occurrenceId';
 import { priorityLabels } from '@/utils/priorityLabels';
 import { UserStorage } from '@/utils/userStorage';
+import { Pagination } from '@/components/Pagination';
+import { usePagination } from '@/hooks/usePagination';
 
 export function OccurrenceTable({
   occurrences,
@@ -13,10 +15,12 @@ export function OccurrenceTable({
   actionLabel: string;
   onSelect: (occurrence: Occurrence) => void;
 }) {
+  const pagination = usePagination(occurrences.length);
   if (!occurrences.length) {
     return <p className="admin-empty">Nenhuma ocorrência encontrada</p>;
   }
   return (
+    <>
     <div className="admin-table">
       <table>
         <thead>
@@ -30,8 +34,8 @@ export function OccurrenceTable({
           </tr>
         </thead>
         <tbody>
-          {occurrences.map((occurrence) => (
-            <tr key={occurrence.id}>
+          {occurrences.map((occurrence, index) => (
+            <tr key={occurrence.id} className={pagination.isVisible(index) ? '' : 'page-hidden'}>
               <td data-label="ID">{formatOccurrenceId(occurrence.id)}</td>
               <td data-label="Título">{occurrence.title}</td>
               <td data-label="Usuário">
@@ -60,5 +64,7 @@ export function OccurrenceTable({
         </tbody>
       </table>
     </div>
+    <Pagination {...pagination} />
+    </>
   );
 }

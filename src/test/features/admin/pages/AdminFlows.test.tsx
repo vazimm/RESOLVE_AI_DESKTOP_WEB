@@ -101,6 +101,13 @@ afterEach(() => {
   localStorage.clear();
 });
 
+it('permite retornar ao dashboard pela ação Home dos relatórios', async () => {
+  const user = userEvent.setup();
+  renderApp('/admin/reports');
+  await user.click(screen.getByRole('button', { name: 'Home' }));
+  expect(screen.getByRole('heading', { name: 'Visão geral' })).toBeInTheDocument();
+});
+
 it('preserva os filtros ao voltar do atendimento', async () => {
   const occurrence = {
     ...mockInitialOccurrences[0],

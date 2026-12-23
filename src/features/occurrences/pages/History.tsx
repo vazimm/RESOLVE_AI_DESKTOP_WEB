@@ -10,6 +10,8 @@ import {
 import { canEvaluateOccurrence, hasEvaluation } from '@/utils/occurrenceRules';
 import { isStatusFinal } from '@/utils/statusTransitions';
 import { formatOccurrenceId } from '@/utils/occurrenceId';
+import { Pagination } from '@/components/Pagination';
+import { usePagination } from '@/hooks/usePagination';
 import '@/styles/occurrences.css';
 
 export default function History() {
@@ -18,6 +20,11 @@ export default function History() {
   const { occurrences } = useOccurrence();
 
   const filters = useOccurrenceFilters();
+  const userOccurrences = filterOccurrences(
+    occurrences.filter((occ) => occ.createdById === user?.id),
+    filters.values
+  );
+  const pagination = usePagination(userOccurrences.length);
 
   if (!user) {
     return (
@@ -35,11 +42,6 @@ export default function History() {
       </div>
     );
   }
-
-  const userOccurrences = filterOccurrences(
-    occurrences.filter((occ) => occ.createdById === user.id),
-    filters.values
-  );
 
   const handleViewDetails = (id: number) => {
     navigate(`/app/occurrences/${id}`);
@@ -66,13 +68,13 @@ export default function History() {
         </div>
       ) : (
         <div className="occurrences-grid">
-          {userOccurrences.map((occurrence) => {
+          {userOccurrences.map((occurrence, index) => {
             const canEvaluate = canEvaluateOccurrence(occurrence);
 
             return (
               <div
                 key={occurrence.id}
-                className="card"
+                className={`card${pagination.isVisible(index) ? '' : ' page-hidden'}`}
                 style={{ padding: '16px' }}
               >
                 <div
@@ -165,6 +167,7 @@ export default function History() {
           })}
         </div>
       )}
+      {userOccurrences.length > 0 && <Pagination {...pagination} />}
     </div>
   );
 }

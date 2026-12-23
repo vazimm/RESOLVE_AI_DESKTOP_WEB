@@ -120,6 +120,56 @@ afterEach(() => {
   localStorage.clear();
 });
 
+it('mostra as três ocorrências mais recentes do usuário sem limitar os indicadores', async () => {
+  const otherUser = { ...mockUsers[0], id: 3, email: 'outro@example.com' };
+  UserStorage.saveUsers([otherUser]);
+  const records = [
+    { id: 1, date: '2026-01-03', status: 'em_atendimento' },
+    { id: 2, date: '2026-01-01', status: 'concluido' },
+    { id: 3, date: '2026-01-05', status: 'analise_pendente' },
+    { id: 4, date: '2026-01-02', status: 'concluido' },
+    { id: 5, date: '2026-01-04', status: 'em_analise' },
+    { id: 6, date: '2026-01-06', status: 'em_atendimento' },
+  ] as const;
+  const occurrences = records.map(({ id, date, status }) => ({
+    ...mockInitialOccurrences[0],
+    id,
+    title: `Ocorrência ${id}`,
+    status,
+    createdAt: new Date(`${date}T12:00:00.000Z`),
+    createdById: id === 6 ? otherUser.id : mockUsers[0].id,
+    history: [],
+  }));
+  localStorage.setItem('resolve-ai-occurrences', JSON.stringify(occurrences));
+  const user = userEvent.setup();
+  const { container } = renderUserApp('/app/occurrences');
+
+  expect(
+    Array.from(
+      container.querySelectorAll('.occurrence-card h3'),
+      (heading) => heading.textContent
+    )
+  ).toEqual(['Ocorrência 3', 'Ocorrência 5', 'Ocorrência 1']);
+  expect(
+    screen.queryByRole('navigation', { name: 'Paginação' })
+  ).not.toBeInTheDocument();
+  for (const [label, count] of [
+    ['Abertas', '2'],
+    ['Em atendimento', '1'],
+    ['Concluídas', '2'],
+  ]) {
+    expect(
+      screen.getByRole('heading', { name: label }).closest('.stat-card')
+    ).toHaveTextContent(count);
+  }
+  await user.click(
+    screen.getAllByRole('button', {
+      name: 'Visualizar detalhes da ocorrência',
+    })[0]
+  );
+  expect(screen.getByRole('heading', { name: 'OCC-3' })).toBeInTheDocument();
+});
+
 it('aplica a variante visual de cada status no histórico', () => {
   const pending = {
     ...mockInitialOccurrences[1],
@@ -142,6 +192,31 @@ it('aplica a variante visual de cada status no histórico', () => {
     );
     expect(badge.style.backgroundColor).toBe('');
   }
+});
+
+it('exibe uma única paginação após os cards do histórico e permite trocar de página', async () => {
+  const occurrences = Array.from({ length: 6 }, (_, index) => ({
+    ...mockInitialOccurrences[0],
+    id: index + 1,
+    title: `Ocorrência ${index + 1}`,
+    history: [],
+  }));
+  localStorage.setItem('resolve-ai-occurrences', JSON.stringify(occurrences));
+  const user = userEvent.setup();
+  renderUserApp('/app/history');
+
+  const pagination = screen.getByRole('navigation', { name: 'Paginação' });
+  const firstCard = screen.getByText('Ocorrência 1').closest('.card');
+  const lastCard = screen.getByText('Ocorrência 6').closest('.card');
+  const grid = firstCard?.parentElement;
+  expect(grid).toHaveClass('occurrences-grid');
+  expect(grid?.nextElementSibling).toBe(pagination);
+  expect(lastCard).toHaveClass('page-hidden');
+
+  await user.click(within(pagination).getByRole('button', { name: 'Próxima' }));
+  expect(firstCard).toHaveClass('page-hidden');
+  expect(lastCard).not.toHaveClass('page-hidden');
+  expect(within(pagination).getByText('Página 2 de 2')).toBeInTheDocument();
 });
 
 it.each([
@@ -497,7 +572,7 @@ it('avalia apenas pelo histórico, persiste e bloqueia segunda avaliação', asy
   );
   await user.click(screen.getByRole('button', { name: 'Enviar Avaliação' }));
   expect(
-    screen.getByRole('heading', { name: 'Histórico de ocorrências' })
+    await screen.findByRole('heading', { name: 'Histórico de ocorrências' })
   ).toBeInTheDocument();
   expect(
     within(
@@ -677,4 +752,20 @@ it('permite pesquisar e abrir uma ocorrência pelo número exibido', async () =>
   renderUserApp('/app/occurrences/1');
   expect(screen.getByRole('heading', { name: 'OCC-1' })).toBeInTheDocument();
   expect(OccurrenceStorage.load()![0].id).toBe(1);
+});
+
+it('retorna dos detalhes pelo botão mobile após o conteúdo', async () => {
+  localStorage.setItem(
+    'resolve-ai-occurrences',
+    JSON.stringify([mockInitialOccurrences[0]])
+  );
+  const user = userEvent.setup();
+  renderUserApp('/app/occurrences/1');
+  const mobileBack = screen
+    .getAllByRole('button', { name: '← Voltar' })
+    .find((button) => button.classList.contains('mobile-detail-back'))!;
+  const details = screen.getByText('Informações').closest('.occurrence-details');
+  expect(details?.parentElement?.lastElementChild).toBe(mobileBack);
+  await user.click(mobileBack);
+  expect(screen.getByRole('heading', { name: 'Minhas ocorrências' })).toBeInTheDocument();
 });

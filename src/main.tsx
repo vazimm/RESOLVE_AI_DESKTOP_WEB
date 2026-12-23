@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles/index.css';
 import App from './App';
+import './styles/mobile.css';
 import { initializeStorage } from './utils/devSession';
 import { withLocalDataLock } from './utils/storageUtils';
 

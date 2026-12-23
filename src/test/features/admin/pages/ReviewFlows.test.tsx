@@ -76,7 +76,12 @@ it('permite assumir uma pendente, exige prioridade e persiste eventos independen
   expect(screen.getByText(pending.description)).toBeInTheDocument();
   expect(screen.queryByRole('table')).not.toBeInTheDocument();
   expect(screen.queryByLabelText('Buscar ocorrência:')).not.toBeInTheDocument();
-  await user.click(screen.getByRole('button', { name: 'Voltar para revisão' }));
+  const mobileBack = screen
+    .getAllByRole('button', { name: 'Voltar para revisão' })
+    .find((button) => button.classList.contains('mobile-detail-back'))!;
+  expect(screen.getByRole('region', { name: 'Revisão da ocorrência' }).parentElement?.lastElementChild)
+    .toBe(mobileBack);
+  await user.click(mobileBack);
   expect(await screen.findByLabelText('Buscar ocorrência:')).toHaveValue(
     'Vazamento'
   );

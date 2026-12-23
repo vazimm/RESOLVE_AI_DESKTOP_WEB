@@ -265,6 +265,23 @@ a:hover {
   border-color: #8eaff8;
 }
 
+.page-hidden,
+.admin-table tr.page-hidden {
+  display: none;
+}
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0;
+  font-size: 13px;
+}
+.pagination span {
+  text-align: center;
+}
+
 .dashboard-stats {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));

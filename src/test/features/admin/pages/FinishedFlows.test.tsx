@@ -411,9 +411,11 @@ it('exibe autor e motivo do encerramento e o histórico de avaliação em soment
   expect(
     within(details).queryByRole('button', { name: /Salvar|Reabrir|Excluir/ })
   ).not.toBeInTheDocument();
-  await user.click(
-    screen.getByRole('button', { name: 'Voltar para finalizadas' })
-  );
+  const mobileBack = screen
+    .getAllByRole('button', { name: 'Voltar para finalizadas' })
+    .find((button) => button.classList.contains('mobile-detail-back'))!;
+  expect(details.parentElement?.lastElementChild).toBe(mobileBack);
+  await user.click(mobileBack);
   expect(screen.getByLabelText('Buscar ocorrência:')).toHaveValue('cancelada');
   expect(screen.getByLabelText('Filtrar por Status:')).toHaveValue('cancelado');
 });

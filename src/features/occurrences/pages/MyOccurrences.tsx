@@ -11,6 +11,9 @@ export function MyOccurrences() {
   const { occurrences } = useOccurrence();
 
   const userOccurrences = occurrences.filter((o) => o.createdById === user?.id);
+  const recentOccurrences = [...userOccurrences]
+    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+    .slice(0, 3);
 
   return (
     <div className="occurrences-container">
@@ -69,7 +72,7 @@ export function MyOccurrences() {
           </div>
         ) : (
           <div className="occurrences-list">
-            {userOccurrences.map((occ) => (
+            {recentOccurrences.map((occ) => (
               <div key={occ.id} className="occurrence-card">
                 <div className="occurrence-header">
                   <h3>{occ.title}</h3>

@@ -89,7 +89,7 @@ function ReviewOccurrenceContent({ id }: { id: string | undefined }) {
           <h1>Revisão da ocorrência {formatOccurrenceId(occurrence.id)}</h1>
           <p>Analise a solicitação antes de assumir ou cancelar.</p>
         </div>
-        <button type="button" className="btn btn-secondary" onClick={back}>
+        <button type="button" className="btn btn-secondary desktop-detail-back" onClick={back}>
           Voltar para revisão
         </button>
       </header>
@@ -155,6 +155,9 @@ function ReviewOccurrenceContent({ id }: { id: string | undefined }) {
           Cancelar ocorrência
         </button>
       </section>
+      <button type="button" className="btn btn-secondary mobile-detail-back" onClick={back}>
+        Voltar para revisão
+      </button>
     </div>
   );
 }

@@ -1,10 +1,10 @@
-import { useNavigate } from 'react-router-dom';
 import { useOccurrence } from '@/app/providers';
 import { StatusBadge } from '@/components/StatusBadge';
-import type { Priority } from '@/types';
-import { getOccurrenceStats } from '../occurrenceStats';
-import { formatOccurrenceId } from '@/utils/occurrenceId';
 import '@/styles/admin.css';
+import type { Priority } from '@/types';
+import { formatOccurrenceId } from '@/utils/occurrenceId';
+import { useNavigate } from 'react-router-dom';
+import { getOccurrenceStats } from '../occurrenceStats';
 
 const priorityLabels: Record<Priority, string> = {
   baixa: 'baixa',
@@ -20,7 +20,7 @@ export default function AdminDashboard() {
   const stats = getOccurrenceStats(occurrences);
   const recentOccurrences = [...occurrences]
     .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
-    .slice(0, 2);
+    .slice(0, 3);
 
   return (
     <div className="admin-container admin-dashboard">
