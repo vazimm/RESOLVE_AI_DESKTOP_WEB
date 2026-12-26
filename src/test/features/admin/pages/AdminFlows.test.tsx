@@ -611,32 +611,37 @@ it('mantém indicadores do dashboard e relatórios consistentes após alteraçã
   ).toHaveTextContent('25%');
 });
 
-it('mostra as duas ocorrências mais recentes e seus dados no dashboard', () => {
+it('mostra as três ocorrências mais recentes e seus dados no dashboard', () => {
   const first = {
     ...mockInitialOccurrences[0],
-    createdAt: new Date('2024-01-03T00:00:00Z'),
+    createdAt: new Date('2024-01-04T00:00:00Z'),
   };
   const second = {
     ...mockInitialOccurrences[1],
+    createdAt: new Date('2024-01-03T00:00:00Z'),
+  };
+  const third = {
+    ...mockInitialOccurrences[2],
     createdAt: new Date('2024-01-02T00:00:00Z'),
   };
   const older = {
-    ...mockInitialOccurrences[2],
+    ...mockInitialOccurrences[3],
     createdAt: new Date('2024-01-01T00:00:00Z'),
   };
   localStorage.setItem(
     'resolve-ai-occurrences',
-    JSON.stringify([older, second, first])
+    JSON.stringify([older, third, second, first])
   );
   renderApp('/admin/dashboard');
   const recent = screen.getByRole('region', { name: 'Ocorrências recentes' });
   const cards = within(recent).getAllByRole('article');
-  expect(cards).toHaveLength(2);
+  expect(cards).toHaveLength(3);
   expect(cards[0]).toHaveTextContent(first.title);
   expect(cards[0]).toHaveTextContent(`OCC-${first.id}`);
   expect(cards[0]).toHaveTextContent('Prioridade alta');
   expect(cards[0]).toHaveTextContent('Em atendimento');
   expect(cards[1]).toHaveTextContent(second.title);
+  expect(cards[2]).toHaveTextContent(third.title);
   expect(within(recent).queryByText(older.title)).not.toBeInTheDocument();
 });
 

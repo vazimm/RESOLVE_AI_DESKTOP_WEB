@@ -171,6 +171,8 @@ npm run build
 
 O comando `npm run format` pode ser utilizado para padronizar o código antes do commit; ele modifica os arquivos formatados.
 
+As mesmas verificações são executadas automaticamente pelo GitHub Actions (`.github/workflows/ci.yml`) a cada pull request e a cada push na `main`.
+
 ## Estado da implementação
 
 Na execução da suíte com cobertura em **17/12/2026**, foram obtidos os seguintes resultados:
