@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useAuth, useOccurrence } from '@/app/providers';
+import { HistoryTimeline } from '@/components/HistoryTimeline';
 import { prioritySchema } from '@/schemas';
 import { getCategoryLabel } from '@/utils/categories';
 import { formatOccurrenceId, parseOccurrenceId } from '@/utils/occurrenceId';
@@ -155,6 +156,9 @@ function ReviewOccurrenceContent({ id }: { id: string | undefined }) {
           Cancelar ocorrência
         </button>
       </section>
+      <div className="admin-review-history">
+        <HistoryTimeline history={occurrence.history} />
+      </div>
       <button type="button" className="btn btn-secondary mobile-detail-back" onClick={back}>
         Voltar para revisão
       </button>

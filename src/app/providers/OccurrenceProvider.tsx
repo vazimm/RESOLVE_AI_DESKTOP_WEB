@@ -431,14 +431,13 @@ export function OccurrenceProvider({ children }: { children: ReactNode }) {
     text: string,
     author: User
   ): void => {
-    if (
-      !authenticatedUser ||
-      authenticatedUser.role !== 'user' ||
-      authenticatedUser.id !== author.id
-    ) {
+    if (!authenticatedUser || authenticatedUser.id !== author.id) {
       throw new Error('Usuário autenticado não autorizado a comentar.');
     }
-    const occurrence = getUserOccurrence(occurrenceId, authenticatedUser);
+    const occurrence =
+      authenticatedUser.role === 'admin'
+        ? getAssignedOccurrence(occurrenceId, authenticatedUser)
+        : getUserOccurrence(occurrenceId, authenticatedUser);
     if (isStatusFinal(occurrence.status)) {
       throw new Error('Não é possível comentar em uma ocorrência finalizada.');
     }
@@ -518,6 +517,21 @@ export function OccurrenceProvider({ children }: { children: ReactNode }) {
       occurrence.createdById !== author.id
     ) {
       throw new Error('Ocorrência não encontrada ou acesso não permitido.');
+    }
+    return occurrence;
+  };
+
+  const getAssignedOccurrence = (
+    occurrenceId: number,
+    admin: User
+  ): Occurrence => {
+    const occurrence = currentOccurrences.current.find(
+      (o) => o.id === occurrenceId
+    );
+    if (!occurrence || occurrence.responsableId !== admin.id) {
+      throw new Error(
+        'Somente o administrador responsável pode comentar no atendimento.'
+      );
     }
     return occurrence;
   };

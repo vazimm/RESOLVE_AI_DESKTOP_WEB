@@ -6,7 +6,10 @@ import {
   getAssignableUsers,
   getCurrentResponsible,
 } from '@/utils/responsibleUsers';
+import { CommentForm } from '@/components/CommentForm';
+import { HistoryTimeline } from '@/components/HistoryTimeline';
 import { StatusBadge } from '@/components/StatusBadge';
+import { getCategoryLabel } from '@/utils/categories';
 import {
   validTransitions,
   statusLabels,
@@ -28,7 +31,7 @@ function AttendanceFormContent() {
   const navigate = useNavigate();
   const { search } = useLocation();
   const { user } = useAuth();
-  const { occurrences, saveAttendance } = useOccurrence();
+  const { occurrences, saveAttendance, addComment } = useOccurrence();
 
   const occurrence = occurrences.find((o) => o.id === parseOccurrenceId(id));
   const [responsibleUsers] = useState(() => {
@@ -204,6 +207,16 @@ function AttendanceFormContent() {
         <div className="card">
           <h3>{occurrence.title}</h3>
           <p>{occurrence.description}</p>
+          <p>Categoria: {getCategoryLabel(occurrence.category)}</p>
+          <p>Localização: {occurrence.location}</p>
+          <p>Registrada em: {occurrence.createdAt.toLocaleString('pt-BR')}</p>
+          {occurrence.photoDataUrl && (
+            <img
+              src={occurrence.photoDataUrl}
+              alt="Foto da ocorrência"
+              className="admin-occurrence-photo"
+            />
+          )}
           <div
             style={{
               marginTop: '12px',
@@ -401,6 +414,13 @@ function AttendanceFormContent() {
             )}
           </div>
         </form>
+
+        <HistoryTimeline history={occurrence.history} />
+        {!isFinal && (
+          <CommentForm
+            onSubmit={(text) => addComment(occurrence.id, text, user)}
+          />
+        )}
       </div>
     </div>
   );

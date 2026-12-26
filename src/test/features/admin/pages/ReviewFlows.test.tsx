@@ -239,6 +239,35 @@ it('abre revisão por URL e trata registros inexistentes ou indisponíveis', () 
   ).toBeInTheDocument();
 });
 
+it('mostra na revisão os comentários enviados antes do atendimento', () => {
+  const pending = {
+    ...mockInitialOccurrences[0],
+    status: 'analise_pendente' as const,
+    responsableId: null,
+    priority: null,
+    history: [
+      mockInitialOccurrences[0].history[0],
+      {
+        id: 900,
+        occurrenceId: mockInitialOccurrences[0].id,
+        type: 'comment_added' as const,
+        timestamp: new Date(),
+        authorId: mockUsers[0].id,
+        authorSnapshot: { name: mockUsers[0].name, role: mockUsers[0].role },
+        description: '[USER] A porta fica aberta',
+        metadata: { comment: 'A porta fica aberta' },
+      },
+    ],
+  };
+  OccurrenceStorage.save([pending]);
+  UserStorage.saveSession(mockUsers[1]);
+  renderAdmin(`/admin/occurrences/review/${pending.id}`);
+  expect(screen.getByText('[USER] A porta fica aberta')).toBeInTheDocument();
+  expect(
+    screen.queryByLabelText('Adicionar comentário')
+  ).not.toBeInTheDocument();
+});
+
 it('bloqueia acesso USER à rota direta de revisão', () => {
   UserStorage.saveSession(mockUsers[0]);
   renderAdmin('/admin/occurrences/review/1');

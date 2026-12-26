@@ -1,14 +1,13 @@
 import { useAuth, useOccurrence } from '@/app/providers';
 import { StatusBadge } from '@/components/StatusBadge';
 import { getCurrentResponsible } from '@/utils/responsibleUsers';
-import { commentSchema } from '@/schemas';
+import { CommentForm } from '@/components/CommentForm';
 import { HistoryTimeline } from '@/components/HistoryTimeline';
 import { hasEvaluation } from '@/utils/occurrenceRules';
 import { getCategoryLabel } from '@/utils/categories';
 import { isStatusFinal } from '@/utils/statusTransitions';
 import { formatOccurrenceId, parseOccurrenceId } from '@/utils/occurrenceId';
 import { UserStorage } from '@/utils/userStorage';
-import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import '@/styles/occurrences.css';
 
@@ -21,10 +20,6 @@ export default function OccurrenceDetails() {
   const occurrence = occurrences.find(
     (o) => o.id === parseOccurrenceId(id) && o.createdById === user?.id
   );
-
-  const [commentText, setCommentText] = useState('');
-  const [commentError, setCommentError] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
   if (!occurrence) {
     return (
@@ -43,32 +38,9 @@ export default function OccurrenceDetails() {
     );
   }
 
-  const handleCommentSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setCommentError('');
-    setIsSubmitting(true);
-
-    try {
-      if (!user || !occurrence)
-        throw new Error('Usuário ou ocorrência não encontrado.');
-      const validated = commentSchema.safeParse({ text: commentText });
-      if (!validated.success) {
-        setCommentError(
-          validated.error.issues[0]?.message ?? 'Comentário inválido.'
-        );
-        return;
-      }
-      await addComment(occurrence.id, validated.data.text, user);
-      setCommentText('');
-    } catch (error) {
-      setCommentError(
-        error instanceof Error
-          ? `Erro ao enviar comentário: ${error.message}`
-          : 'Erro ao enviar comentário'
-      );
-    } finally {
-      setIsSubmitting(false);
-    }
+  const handleComment = async (text: string) => {
+    if (!user) throw new Error('Usuário não autenticado.');
+    await addComment(occurrence.id, text, user);
   };
 
   const responsibleName = occurrence.responsableId
@@ -175,46 +147,8 @@ export default function OccurrenceDetails() {
 
         <HistoryTimeline history={occurrence.history} />
 
-        {/* Comment Form */}
         {!isStatusFinal(occurrence.status) && (
-          <div className="card">
-            <h4>Adicionar Comentário</h4>
-            <form onSubmit={handleCommentSubmit} style={{ marginTop: '12px' }}>
-              <label htmlFor="comment-text">Adicionar comentário</label>
-              <textarea
-                id="comment-text"
-                value={commentText}
-                onChange={(e) => setCommentText(e.target.value)}
-                placeholder="Escreva seu comentário..."
-                rows={3}
-                style={{
-                  width: '100%',
-                  padding: '8px',
-                  border: '1px solid #BDC3C7',
-                  borderRadius: '4px',
-                  fontFamily: 'inherit',
-                }}
-                disabled={isSubmitting}
-              />
-              {commentError && (
-                <span
-                  role="alert"
-                  className="error-message"
-                  style={{ display: 'block', marginTop: '8px' }}
-                >
-                  {commentError}
-                </span>
-              )}
-              <button
-                type="submit"
-                className="btn btn-primary"
-                style={{ marginTop: '12px' }}
-                disabled={isSubmitting}
-              >
-                {isSubmitting ? 'Enviando...' : 'Enviar'}
-              </button>
-            </form>
-          </div>
+          <CommentForm onSubmit={handleComment} />
         )}
 
         {/* Action Buttons */}

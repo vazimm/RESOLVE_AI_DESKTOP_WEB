@@ -974,7 +974,51 @@ describe('OccurrenceProvider', () => {
     ).toEqual(original);
     expect(localStorage.getItem('resolve-ai-occurrences')).toBeNull();
   });
-  it('recusa comentários vazios, de ADMIN e de outro usuário', async () => {
+  it('permite que o ADMIN responsável comente no atendimento', async () => {
+    const occurrence = mockInitialOccurrences[0];
+    OccurrenceStorage.save([occurrence]);
+    const { result } = renderHook(() => useOccurrence(), {
+      wrapper: OccurrenceWrapper,
+    });
+    await act(async () => {
+      await result.current.addComment(
+        occurrence.id,
+        '  Equipe a caminho  ',
+        mockUsers[1]
+      );
+    });
+    const saved = OccurrenceStorage.load()![0];
+    expect(saved.history).toHaveLength(occurrence.history.length + 1);
+    expect(saved.history.at(-1)).toMatchObject({
+      type: 'comment_added',
+      authorId: mockUsers[1].id,
+      authorSnapshot: { name: mockUsers[1].name, role: 'admin' },
+      metadata: { comment: 'Equipe a caminho' },
+    });
+  });
+  it.each([
+    ['atribuída a outro ADMIN', { responsableId: otherAdmin.id }],
+    [
+      'sem responsável',
+      { responsableId: null, status: 'analise_pendente' as const },
+    ],
+    ['finalizada', { status: 'concluido' as const }],
+  ])(
+    'recusa comentário de ADMIN em ocorrência %s',
+    async (_description, changes) => {
+      const occurrence = { ...mockInitialOccurrences[0], ...changes };
+      OccurrenceStorage.save([occurrence]);
+      const before = localStorage.getItem('resolve-ai-occurrences');
+      const { result } = renderHook(() => useOccurrence(), {
+        wrapper: OccurrenceWrapper,
+      });
+      await expect(
+        result.current.addComment(occurrence.id, 'Mensagem', mockUsers[1])
+      ).rejects.toThrow();
+      expect(localStorage.getItem('resolve-ai-occurrences')).toBe(before);
+    }
+  );
+  it('recusa comentários vazios e com autor diferente da sessão', async () => {
     UserStorage.saveSession(mockUsers[0]);
     const { result } = renderHook(() => useOccurrence(), {
       wrapper: OccurrenceWrapper,

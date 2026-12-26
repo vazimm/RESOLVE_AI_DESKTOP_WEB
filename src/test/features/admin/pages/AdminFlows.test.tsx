@@ -691,3 +691,81 @@ it('informa quando o atendimento não existe', () => {
     screen.getByRole('heading', { name: 'Ocorrência não encontrada' })
   ).toBeInTheDocument();
 });
+
+describe('conversa no atendimento', () => {
+  const occurrence = {
+    ...mockInitialOccurrences[0],
+    photoDataUrl: 'data:image/png;base64,iVBORw0KGgo=',
+    history: [
+      ...mockInitialOccurrences[0].history,
+      {
+        id: 900,
+        occurrenceId: mockInitialOccurrences[0].id,
+        type: 'comment_added' as const,
+        timestamp: new Date(),
+        authorId: mockUsers[0].id,
+        authorSnapshot: { name: mockUsers[0].name, role: mockUsers[0].role },
+        description: '[USER] O vazamento piorou hoje',
+        metadata: { comment: 'O vazamento piorou hoje' },
+      },
+    ],
+  };
+  const path = `/admin/occurrences/${occurrence.id}/attendance`;
+
+  it('mostra ao responsável os dados da solicitação e os comentários do usuário', () => {
+    OccurrenceStorage.save([occurrence]);
+    renderApp(path);
+    expect(screen.getByText('Categoria: Hidráulica')).toBeInTheDocument();
+    expect(
+      screen.getByText(`Localização: ${occurrence.location}`)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('img', { name: 'Foto da ocorrência' })
+    ).toHaveAttribute('src', occurrence.photoDataUrl);
+    expect(
+      screen.getByText('[USER] O vazamento piorou hoje')
+    ).toBeInTheDocument();
+  });
+
+  it('permite responder sem perder o formulário e mostra a resposta ao usuário', async () => {
+    OccurrenceStorage.save([occurrence]);
+    const user = userEvent.setup();
+    const view = renderApp(path);
+    await user.clear(screen.getByLabelText('Solução Aplicada'));
+    await user.type(
+      screen.getByLabelText('Solução Aplicada'),
+      'Ainda não salva'
+    );
+    await user.type(
+      screen.getByLabelText('Adicionar comentário'),
+      'Equipe a caminho'
+    );
+    await user.click(screen.getByRole('button', { name: 'Enviar' }));
+    expect(
+      await screen.findByText('[ADMIN] Equipe a caminho')
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Adicionar comentário')).toHaveValue('');
+    expect(screen.getByLabelText('Solução Aplicada')).toHaveValue(
+      'Ainda não salva'
+    );
+    expect(OccurrenceStorage.load()![0].solutionApplied).toBe(
+      occurrence.solutionApplied
+    );
+    view.unmount();
+
+    UserStorage.saveSession(mockUsers[0]);
+    renderApp(`/app/occurrences/${occurrence.id}`);
+    expect(screen.getByText('[ADMIN] Equipe a caminho')).toBeInTheDocument();
+  });
+
+  it('mantém a conversa visível, sem permitir comentar, após a conclusão', () => {
+    OccurrenceStorage.save([{ ...occurrence, status: 'concluido' }]);
+    renderApp(path);
+    expect(
+      screen.getByText('[USER] O vazamento piorou hoje')
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByLabelText('Adicionar comentário')
+    ).not.toBeInTheDocument();
+  });
+});

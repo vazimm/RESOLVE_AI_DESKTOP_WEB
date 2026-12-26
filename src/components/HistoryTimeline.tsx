@@ -3,6 +3,7 @@ import type { HistoryEventType } from '@/types';
 import { occurrenceStatusSchema, prioritySchema } from '@/schemas';
 import { statusLabels } from '@/utils/statusTransitions';
 import { priorityLabels } from '@/utils/priorityLabels';
+import { useEffect, useRef } from 'react';
 
 const eventLabels: Record<HistoryEventType, string> = {
   occurrence_created: 'Criação',
@@ -39,10 +40,20 @@ function eventDetails(event: HistoryEvent): string | undefined {
 }
 
 export function HistoryTimeline({ history }: { history: HistoryEvent[] }) {
+  const list = useRef<HTMLDivElement>(null);
+
+  // A lista é cronológica: rola até o fim para exibir o evento mais recente.
+  useEffect(() => {
+    if (list.current) list.current.scrollTop = list.current.scrollHeight;
+  }, [history.length]);
+
   return (
     <div className="card">
       <h4>Histórico</h4>
-      <div style={{ marginTop: '12px', maxHeight: '300px', overflowY: 'auto' }}>
+      <div
+        ref={list}
+        style={{ marginTop: '12px', maxHeight: '300px', overflowY: 'auto' }}
+      >
         {history.length ? (
           <ul style={{ listStyle: 'none', padding: 0 }}>
             {history
