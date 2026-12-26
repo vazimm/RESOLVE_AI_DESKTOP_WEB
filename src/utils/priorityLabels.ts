@@ -6,3 +6,9 @@ export const priorityLabels: Record<Priority, string> = {
   alta: 'Alta',
   critica: 'Crítica',
 };
+
+export function getPriorityLabel(
+  priority: Priority | null | undefined
+): string {
+  return priority ? priorityLabels[priority] : 'Não definida';
+}

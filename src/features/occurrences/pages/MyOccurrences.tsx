@@ -2,6 +2,7 @@ import { useAuth, useOccurrence } from '@/app/providers';
 import { StatusBadge } from '@/components/StatusBadge';
 import { getCategoryLabel } from '@/utils/categories';
 import { formatOccurrenceId } from '@/utils/occurrenceId';
+import { getPriorityLabel } from '@/utils/priorityLabels';
 import { useNavigate } from 'react-router-dom';
 import '@/styles/occurrences.css';
 
@@ -88,10 +89,7 @@ export function MyOccurrences() {
                     </span>
                     <span className="location">{occ.location}</span>
                     <span className={`priority priority-${occ.priority}`}>
-                      {occ.priority
-                        ? occ.priority.charAt(0).toUpperCase() +
-                          occ.priority.slice(1)
-                        : 'Não definida'}
+                      {getPriorityLabel(occ.priority)}
                     </span>
                   </div>
                 </div>

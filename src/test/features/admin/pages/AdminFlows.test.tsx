@@ -108,6 +108,17 @@ it('permite retornar ao dashboard pela ação Home dos relatórios', async () =>
   expect(screen.getByRole('heading', { name: 'Visão geral' })).toBeInTheDocument();
 });
 
+it('apresenta a prioridade com acentuação no resumo dos relatórios', () => {
+  const occurrence = {
+    ...mockInitialOccurrences[0],
+    priority: 'media' as const,
+  };
+  localStorage.setItem('resolve-ai-occurrences', JSON.stringify([occurrence]));
+  renderApp('/admin/reports');
+  const row = screen.getByText(`OCC-${occurrence.id}`).closest('tr')!;
+  expect(within(row).getByText('Média')).toBeInTheDocument();
+});
+
 it('preserva os filtros ao voltar do atendimento', async () => {
   const occurrence = {
     ...mockInitialOccurrences[0],

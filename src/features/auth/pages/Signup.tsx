@@ -13,12 +13,10 @@ export function Signup() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [localError, setLocalError] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrors({});
-    setLocalError(null);
 
     const result = signupSchema.safeParse({
       name,
@@ -40,8 +38,8 @@ export function Signup() {
     try {
       await signup(name, email, password, 'user');
       navigate('/app/occurrences');
-    } catch (err) {
-      setLocalError(err instanceof Error ? err.message : 'Erro ao cadastrar');
+    } catch {
+      // A mensagem é exibida a partir do erro do AuthProvider.
     }
   };
 
@@ -65,7 +63,6 @@ export function Signup() {
           Cadastro simulado: a senha não é armazenada nem verificada.
         </p>
 
-        {localError && <div className="error-banner">{localError}</div>}
         {authError && <div className="error-banner">{authError}</div>}
 
         <form onSubmit={handleSubmit}>

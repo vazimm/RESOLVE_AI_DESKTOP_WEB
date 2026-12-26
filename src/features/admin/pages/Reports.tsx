@@ -3,6 +3,7 @@ import { useOccurrence } from '@/app/providers';
 import { statusLabels } from '@/utils/statusTransitions';
 import { getOccurrenceStats } from '../occurrenceStats';
 import { formatOccurrenceId } from '@/utils/occurrenceId';
+import { getPriorityLabel } from '@/utils/priorityLabels';
 import '@/styles/admin.css';
 
 export default function Reports() {
@@ -121,7 +122,7 @@ export default function Reports() {
                 <tr key={o.id} style={{ borderTop: '1px solid #ECF0F1' }}>
                   <td data-label="ID">{formatOccurrenceId(o.id)}</td>
                   <td data-label="Título">{o.title.substring(0, 30)}</td>
-                  <td data-label="Prioridade">{o.priority ?? 'Não definida'}</td>
+                  <td data-label="Prioridade">{getPriorityLabel(o.priority)}</td>
                   <td data-label="Status">{statusLabels[o.status]}</td>
                   <td data-label="Avaliação" style={{ textAlign: 'center' }}>
                     {o.rating !== undefined ? `${o.rating}★` : '—'}

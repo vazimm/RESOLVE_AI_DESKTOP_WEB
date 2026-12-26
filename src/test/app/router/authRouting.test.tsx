@@ -89,6 +89,28 @@ it('redireciona login USER para suas ocorrências', async () => {
   expect(await screen.findByText('Página USER')).toBeInTheDocument();
 });
 
+it('exibe uma única mensagem quando o login falha', async () => {
+  const user = userEvent.setup();
+  renderRoutes('/login');
+  await user.clear(screen.getByLabelText('Email'));
+  await user.type(screen.getByLabelText('Email'), 'naoexiste@example.com');
+  await user.click(screen.getByRole('button', { name: 'Entrar' }));
+  await screen.findAllByText('Email ou senha inválidos');
+  expect(screen.getAllByText('Email ou senha inválidos')).toHaveLength(1);
+});
+
+it('exibe uma única mensagem quando o email já está cadastrado', async () => {
+  const user = userEvent.setup();
+  renderRoutes('/signup');
+  await user.type(screen.getByLabelText('Nome'), 'João Silva');
+  await user.type(screen.getByLabelText('Email'), mockUsers[0].email);
+  await user.type(screen.getByLabelText('Senha', { exact: true }), 'password');
+  await user.type(screen.getByLabelText('Confirmar Senha'), 'password');
+  await user.click(screen.getByRole('button', { name: 'Cadastrar' }));
+  await screen.findAllByText('Email já cadastrado');
+  expect(screen.getAllByText('Email já cadastrado')).toHaveLength(1);
+});
+
 it('valida confirmação e cadastra USER com sessão persistida', async () => {
   const user = userEvent.setup();
   renderRoutes('/signup');

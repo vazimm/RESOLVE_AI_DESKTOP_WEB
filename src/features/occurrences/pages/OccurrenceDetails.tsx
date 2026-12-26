@@ -7,6 +7,7 @@ import { hasEvaluation } from '@/utils/occurrenceRules';
 import { getCategoryLabel } from '@/utils/categories';
 import { isStatusFinal } from '@/utils/statusTransitions';
 import { formatOccurrenceId, parseOccurrenceId } from '@/utils/occurrenceId';
+import { getPriorityLabel } from '@/utils/priorityLabels';
 import { UserStorage } from '@/utils/userStorage';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -168,7 +169,7 @@ export default function OccurrenceDetails() {
             </div>
             <div>
               <strong>Prioridade:</strong>
-              <p>{occurrence.priority ?? 'Não definida'}</p>
+              <p>{getPriorityLabel(occurrence.priority)}</p>
             </div>
           </div>
         </div>

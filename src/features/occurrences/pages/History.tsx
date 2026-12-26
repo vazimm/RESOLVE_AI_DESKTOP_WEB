@@ -10,6 +10,7 @@ import {
 import { canEvaluateOccurrence, hasEvaluation } from '@/utils/occurrenceRules';
 import { isStatusFinal } from '@/utils/statusTransitions';
 import { formatOccurrenceId } from '@/utils/occurrenceId';
+import { getPriorityLabel } from '@/utils/priorityLabels';
 import { Pagination } from '@/components/Pagination';
 import { usePagination } from '@/hooks/usePagination';
 import '@/styles/occurrences.css';
@@ -119,7 +120,7 @@ export default function History() {
                           color: '#2C3E50',
                         }}
                       >
-                        {occurrence.priority ?? 'Não definida'}
+                        {getPriorityLabel(occurrence.priority)}
                       </span>
                     </div>
                   </div>

@@ -329,6 +329,25 @@ it('apresenta a categoria outros como Outros', () => {
   expect(screen.getByText('Outros')).toBeInTheDocument();
 });
 
+it.each([
+  ['media', 'Média'],
+  ['critica', 'Crítica'],
+] as const)(
+  'apresenta a prioridade %s como %s na tela inicial, no histórico e nos detalhes',
+  (priority, label) => {
+    const occurrence = { ...mockInitialOccurrences[0], priority, history: [] };
+    OccurrenceStorage.save([occurrence]);
+    const home = renderUserApp('/app/occurrences');
+    expect(screen.getByText(label)).toBeInTheDocument();
+    home.unmount();
+    const history = renderUserApp('/app/history');
+    expect(screen.getByText(label, { selector: 'span' })).toBeInTheDocument();
+    history.unmount();
+    renderUserApp(`/app/occurrences/${occurrence.id}`);
+    expect(screen.getByText(label)).toBeInTheDocument();
+  }
+);
+
 it('apresenta prioridade não definida no histórico', () => {
   const occurrence = { ...mockInitialOccurrences[0], priority: null };
   OccurrenceStorage.save([occurrence]);

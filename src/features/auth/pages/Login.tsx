@@ -11,12 +11,10 @@ export function Login() {
   const [email, setEmail] = useState('joao@example.com');
   const [password, setPassword] = useState('password');
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [localError, setLocalError] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrors({});
-    setLocalError(null);
 
     const result = loginSchema.safeParse({ email, password });
 
@@ -38,8 +36,8 @@ export function Login() {
           : '/app/occurrences',
         { replace: true }
       );
-    } catch (err) {
-      setLocalError(err instanceof Error ? err.message : 'Erro ao fazer login');
+    } catch {
+      // A mensagem é exibida a partir do erro do AuthProvider.
     }
   };
 
@@ -58,7 +56,6 @@ export function Login() {
         <h1>Bem-vindo de volta</h1>
         <p className="auth-subtitle">Acesse suas solicitações.</p>
 
-        {localError && <div className="error-banner">{localError}</div>}
         {authError && <div className="error-banner">{authError}</div>}
 
         <form onSubmit={handleSubmit}>
