@@ -9,6 +9,7 @@ import FinishedOccurrenceDetails from '@/features/admin/pages/FinishedOccurrence
 import Reports from '@/features/admin/pages/Reports';
 import { Login } from '@/features/auth/pages/Login';
 import { Signup } from '@/features/auth/pages/Signup';
+import { NotFound } from '@/features/errors/pages/NotFound';
 import History from '@/features/occurrences/pages/History';
 import { MyOccurrences } from '@/features/occurrences/pages/MyOccurrences';
 import NewOccurrence from '@/features/occurrences/pages/NewOccurrence';
@@ -146,6 +147,11 @@ const router = createBrowserRouter([
         <Profile />
       </ProtectedRoute>
     ),
+  },
+  // ROTA NÃO ENCONTRADA
+  {
+    path: '*',
+    element: <NotFound />,
   },
 ]);
 

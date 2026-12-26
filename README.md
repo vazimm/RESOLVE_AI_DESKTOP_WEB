@@ -76,6 +76,7 @@ src/
 ├── features/
 │   ├── admin/                # Revisão, atendimento e relatórios
 │   ├── auth/                 # Autenticação
+│   ├── errors/               # Página 404
 │   ├── occurrences/          # Ocorrências e histórico
 │   └── profile/              # Perfil
 ├── hooks/                    # Hooks compartilhados
@@ -98,7 +99,7 @@ O projeto utiliza `strict`, alvo ES2023, JSX `react-jsx` e o alias `@/*` para `s
 
 ### Roteamento
 
-O roteador fica em `src/app/router/Router.tsx`. A rota `/` redireciona visitantes para `/login`, usuários para `/app/occurrences` e administradores para `/admin/dashboard`. Login e cadastro são públicos; as demais rotas verificam o perfil e utilizam o layout autenticado.
+O roteador fica em `src/app/router/Router.tsx`. A rota `/` redireciona visitantes para `/login`, usuários para `/app/occurrences` e administradores para `/admin/dashboard`. Login e cadastro são públicos; as demais rotas verificam o perfil e utilizam o layout autenticado. Endereços inexistentes exibem a página 404.
 
 ### Dados e autenticação simulados
 

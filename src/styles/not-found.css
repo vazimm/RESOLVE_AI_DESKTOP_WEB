@@ -1,0 +1,28 @@
+.not-found {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: 100vh;
+  padding: 32px 20px;
+  text-align: center;
+  color: #53657d;
+}
+.not-found h1 {
+  color: #1c2d48;
+  font-size: 28px;
+  line-height: 1.2;
+}
+.not-found-code {
+  color: #2459ed;
+  font-size: 64px;
+  font-weight: 700;
+  line-height: 1;
+}
+.not-found .btn {
+  margin-top: 14px;
+}
+.not-found .btn:hover {
+  text-decoration: none;
+}
