@@ -63,6 +63,23 @@ O cliente Axios utiliza `VITE_API_URL` como URL base, com `http://localhost:3000
 | `npm run test:watch`     | Executar testes em modo de observação            |
 | `npm run test:coverage`  | Gerar relatório de cobertura                     |
 
+## Publicação
+
+O site é publicado no Vercel a partir da branch `main`. A cada atualização dessa branch, o Vercel gera uma nova versão.
+
+| Arquivo           | Finalidade                                                                 |
+| ----------------- | -------------------------------------------------------------------------- |
+| `vercel.json`     | Abrir os endereços internos ao recarregar e definir proteções do navegador |
+| `.env.production` | Informar o endereço da API publicada                                       |
+
+Para publicar pela primeira vez:
+
+1. No Vercel, entre com o GitHub e importe o repositório. É preciso ser o dono dele ou usar o próprio fork.
+2. Mantenha as opções sugeridas e selecione **Deploy**.
+3. Na API, inclua o endereço gerado em `CORS_ORIGINS`, sem barra no final e separado por vírgula dos demais.
+
+Se o endereço da API mudar, atualize `.env.production` e `connect-src` em `vercel.json`: o navegador bloqueia chamadas a qualquer outro servidor.
+
 ## Organização do código
 
 ```text

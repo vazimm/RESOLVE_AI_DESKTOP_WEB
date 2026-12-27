@@ -2,6 +2,9 @@ import { z } from 'zod';
 import { isOccurrenceCategory } from '@/utils/categories';
 import { MAX_DOMAIN_ID } from '@/utils/domainId';
 
+// O site publicado não permite gerar código no navegador (ver vercel.json).
+z.config({ jitless: true });
+
 export const loginSchema = z.object({
   email: z.string().email('Email inválido'),
   password: z.string().min(6, 'Senha deve ter no mínimo 6 caracteres'),
