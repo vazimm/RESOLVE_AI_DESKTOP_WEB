@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { useAuth, useOccurrence } from '@/app/providers';
+import { QueryStatus } from '@/components/QueryStatus';
+import { useOccurrence, useRefreshOccurrences } from '@/hooks/useOccurrences';
 import { prioritySchema } from '@/schemas';
+import { assumeOccurrence, cancelOccurrence } from '@/services/api';
 import { getCategoryLabel } from '@/utils/categories';
 import { formatOccurrenceId, parseOccurrenceId } from '@/utils/occurrenceId';
 import { priorityLabels } from '@/utils/priorityLabels';
@@ -15,18 +17,23 @@ export default function ReviewOccurrence() {
 function ReviewOccurrenceContent({ id }: { id: string | undefined }) {
   const navigate = useNavigate();
   const { search } = useLocation();
-  const { user } = useAuth();
-  const { occurrences, assumeOccurrence, saveAttendance } = useOccurrence();
+  const {
+    occurrence,
+    notFound,
+    error: loadError,
+    refetch,
+  } = useOccurrence(parseOccurrenceId(id));
+  const refreshOccurrences = useRefreshOccurrences();
   const [priority, setPriority] = useState('');
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const occurrence = occurrences.find(
-    (item) => item.id === parseOccurrenceId(id)
-  );
   const back = () =>
     navigate({ pathname: '/admin/occurrences/review', search });
 
+  if (!occurrence && !notFound) {
+    return <QueryStatus error={loadError} refetch={refetch} />;
+  }
   if (
     !occurrence ||
     (!isSubmitting &&
@@ -44,42 +51,37 @@ function ReviewOccurrenceContent({ id }: { id: string | undefined }) {
     );
   }
 
+  const submit = async (action: () => Promise<void>) => {
+    setIsSubmitting(true);
+    setError('');
+    try {
+      await action();
+      navigate(
+        { pathname: '/admin/occurrences/review', search },
+        { replace: true }
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Não foi possível concluir.'
+      );
+      setIsSubmitting(false);
+    }
+    void refreshOccurrences();
+  };
   const assume = async () => {
     const parsed = prioritySchema.safeParse(priority);
     if (!parsed.success) {
       setError('Selecione uma prioridade válida.');
       return;
     }
-    setIsSubmitting(true);
-    const result = await assumeOccurrence(occurrence.id, parsed.data);
-    setIsSubmitting(false);
-    if (!result.success)
-      setError(result.error ?? 'Não foi possível assumir a ocorrência.');
-    else
-      navigate(
-        { pathname: '/admin/occurrences/review', search },
-        { replace: true }
-      );
+    await submit(() => assumeOccurrence(occurrence.id, parsed.data));
   };
   const cancel = async () => {
-    if (!user) {
-      setError('Usuário não autenticado.');
+    if (!reason.trim()) {
+      setError('Motivo é obrigatório para cancelar');
       return;
     }
-    setIsSubmitting(true);
-    const result = await saveAttendance(
-      occurrence.id,
-      { status: 'cancelado', cancellationReason: reason },
-      user
-    );
-    setIsSubmitting(false);
-    if (!result.success)
-      setError(result.error ?? 'Não foi possível cancelar a ocorrência.');
-    else
-      navigate(
-        { pathname: '/admin/occurrences/review', search },
-        { replace: true }
-      );
+    await submit(() => cancelOccurrence(occurrence.id, reason.trim()));
   };
 
   return (
@@ -140,6 +142,7 @@ function ReviewOccurrenceContent({ id }: { id: string | undefined }) {
           <textarea
             id="review-reason"
             value={reason}
+            maxLength={500}
             onChange={(event) => {
               setReason(event.target.value);
               setError('');

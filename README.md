@@ -1,6 +1,6 @@
 # Resolve Aí — Frontend Web
 
-Aplicação web do projeto **Resolve Aí**, desenvolvida com React, Vite e TypeScript. A base do frontend foi inicializada em **22/11/2026**, com roteamento, cliente HTTP, gerenciamento de dados assíncronos e infraestrutura de testes. As funcionalidades de negócio ainda estão em desenvolvimento.
+Aplicação web do projeto **Resolve Aí**, desenvolvida com React, Vite e TypeScript. A base do frontend foi inicializada em **22/11/2026**, com roteamento, cliente HTTP, gerenciamento de dados assíncronos e infraestrutura de testes. Os dados e a autenticação vêm da [API do Resolve Aí](https://github.com/Roch-Daniel/resolve-ai-api).
 
 ## Tecnologias
 
@@ -20,6 +20,7 @@ Aplicação web do projeto **Resolve Aí**, desenvolvida com React, Vite e TypeS
 
 - Node.js 24 LTS recomendado.
 - npm 11 recomendado; a versão 11.16.0 foi verificada com Node.js 24.
+- API do Resolve Aí em execução, local ou publicada. As instruções estão no [README da API](https://github.com/Roch-Daniel/resolve-ai-api#readme).
 
 ```bash
 # Após clonar o repositório, acesse a pasta do projeto
@@ -40,12 +41,12 @@ O Vite utiliza normalmente `http://localhost:5173`. Em Windows, o arquivo `.env.
 ### Variáveis de ambiente
 
 ```dotenv
-VITE_API_URL=http://localhost:3000/api
+VITE_API_URL=http://localhost:3000/api/v1
 VITE_APP_NAME=Resolve Aí
 VITE_APP_VERSION=0.0.1
 ```
 
-O cliente Axios utiliza `VITE_API_URL` como URL base, com `http://localhost:3000/api` como padrão. `VITE_APP_NAME` e `VITE_APP_VERSION` estão reservadas para uso futuro e ainda não são utilizadas pela aplicação. O arquivo `.env` não deve ser versionado; mantenha `.env.example` como referência.
+O cliente Axios utiliza `VITE_API_URL` como URL base, com `http://localhost:3000/api/v1` como padrão. Para usar a API publicada, informe `https://resolve-ai-api-ek1i.onrender.com/api/v1`. Nos dois casos, o endereço do site (`http://localhost:5173`) precisa constar em `CORS_ORIGINS` na configuração da API. `VITE_APP_NAME` e `VITE_APP_VERSION` estão reservadas para uso futuro e ainda não são utilizadas pela aplicação. As variáveis `VITE_` ficam visíveis no navegador e não devem guardar senhas ou chaves. O arquivo `.env` não deve ser versionado; mantenha `.env.example` como referência.
 
 ## Comandos
 
@@ -69,19 +70,20 @@ O cliente Axios utiliza `VITE_API_URL` como URL base, com `http://localhost:3000
 src/
 ├── app/
 │   ├── layouts/              # Layouts compartilhados
-│   ├── providers/            # Autenticação, ocorrências e Query
+│   ├── providers/            # Autenticação e Query
 │   └── router/               # Definição de rotas
 ├── assets/                   # Imagens e outros recursos
 ├── components/               # Componentes compartilhados
 ├── features/
 │   ├── admin/                # Revisão, atendimento e relatórios
 │   ├── auth/                 # Autenticação
+│   ├── errors/               # Página 404
 │   ├── occurrences/          # Ocorrências e histórico
 │   └── profile/              # Perfil
 ├── hooks/                    # Hooks compartilhados
 ├── interfaces/               # Interfaces TypeScript
 ├── schemas/                  # Esquemas Zod
-├── services/api/             # Cliente Axios
+├── services/api/             # Cliente Axios e chamadas à API
 ├── styles/                   # Estilos globais e de componentes
 ├── test/                     # Testes, configuração e mocks compartilhados
 ├── types/                    # Tipos compartilhados
@@ -98,41 +100,47 @@ O projeto utiliza `strict`, alvo ES2023, JSX `react-jsx` e o alias `@/*` para `s
 
 ### Roteamento
 
-O roteador fica em `src/app/router/Router.tsx`. A rota `/` redireciona visitantes para `/login`, usuários para `/app/occurrences` e administradores para `/admin/dashboard`. Login e cadastro são públicos; as demais rotas verificam o perfil e utilizam o layout autenticado.
+O roteador fica em `src/app/router/Router.tsx`. A rota `/` redireciona visitantes para `/login`, usuários para `/app/occurrences` e administradores para `/admin/dashboard`. Login e cadastro são públicos; as demais rotas verificam o perfil e utilizam o layout autenticado. Endereços inexistentes exibem a página 404.
 
-### Dados e autenticação simulados
+### Dados e autenticação
 
-Não há backend nesta etapa. A sessão, os usuários cadastrados e as ocorrências são mantidos no `localStorage` do navegador. O logout remove somente a sessão. O login é uma simulação por e-mail: o formulário exige senha com pelo menos seis caracteres, mas não a verifica nem armazena. Qualquer senha que satisfaça essa validação permite acessar um e-mail cadastrado; o mecanismo não oferece segurança para dados reais.
+Os usuários, as ocorrências e o histórico ficam no banco de dados da API. O frontend valida os formulários para orientar o preenchimento, mas as permissões e as regras de negócio são garantidas pelo servidor.
 
-No desenvolvimento, cada execução do Vite tem um identificador próprio. Ao abrir ou recarregar a aplicação após iniciar um novo servidor, as chaves locais do Resolve Aí (ocorrências, usuários, sessão e `auth_token`) são removidas e os dados simulados retornam ao estado inicial. Recarregamentos durante a mesma execução preservam os dados. O servidor não apaga dados enquanto o navegador está fechado: a limpeza ocorre na próxima abertura da aplicação. Essa regra não se aplica ao build de produção e não remove outras chaves da origem.
+| Item     | Funcionamento                                                                                        |
+| -------- | ---------------------------------------------------------------------------------------------------- |
+| Perfis   | `SOLICITANTE` e `GESTOR` na API correspondem a `user` e `admin` no frontend.                         |
+| Cadastro | Cria sempre uma conta de solicitante. O perfil de gestor é concedido na API.                         |
+| Senha    | É enviada somente à API, no login e no cadastro, e nunca é armazenada no navegador.                  |
+| Sessão   | O token fica no `localStorage`, na chave `auth_token`, e vale por uma hora. Depois, pede novo login. |
+| Logout   | Remove o token do navegador e encerra a sessão no servidor. As outras abas também voltam ao login.   |
 
-Alterações na versão do armazenamento podem invalidar dados experimentais incompatíveis, inclusive no build de produção.
+O identificador da ocorrência é apresentado na interface no formato `OCC-{id}`. O histórico utiliza eventos tipados e preserva o nome e o perfil de quem realizou cada ação.
 
-Usuários, ocorrências e eventos utilizam identificadores incrementais inteiros positivos compatíveis com o tipo `INTEGER` do PostgreSQL, com sequências independentes e relacionamentos por referências numéricas. O identificador da ocorrência é apresentado na interface no formato `OCC-{id}`.
+Usuários podem criar ocorrências, anexar uma foto opcional e registrar comentários nos detalhes. A foto pode ser JPEG, PNG ou WebP de até 5 MB. Antes do envio, ela é convertida para JPEG com até 1600 pixels no maior lado, o que reduz o tamanho e remove metadados como a localização. O Histórico permite buscar e filtrar ocorrências e avaliar uma única vez as finalizadas.
 
-O histórico utiliza eventos tipados e preserva snapshots quando necessário à rastreabilidade. Comentários são representados como eventos históricos, enquanto avaliações e atendimentos integram os dados da ocorrência.
+Administradores consultam a fila compartilhada de revisão e podem assumir uma ocorrência pendente, definindo sua prioridade, ou cancelá-la com um motivo. Depois, ela aparece na lista do responsável; somente esse ADMIN pode operar o atendimento. O salvamento envia apenas os campos alterados e a versão da ocorrência: se outra pessoa a modificou antes, a API recusa a alteração e a tela mostra os dados atuais. Ocorrências finalizadas ficam em modo somente leitura.
 
-A Web Locks API, quando disponível, auxilia na coordenação de operações concorrentes entre abas da mesma origem. Sem ela, não há garantia de exclusão mútua entre abas. Essa implementação é temporária e não oferece as garantias transacionais, relacionais e de segurança de um banco de dados.
+A página administrativa de ocorrências finalizadas reúne, para consulta, todas as concluídas e canceladas, inclusive sem responsável. O filtro temporal usa a data de encerramento.
 
-Com a futura integração ao backend e ao PostgreSQL, a geração de identificadores, a integridade referencial e a consistência das operações passarão a ser responsabilidades do servidor.
-
-Usuários podem criar ocorrências, anexar uma foto opcional e registrar comentários nos detalhes. Fotos são armazenadas localmente como dados de imagem; o limite de espaço depende do navegador e falhas são exibidas no formulário. O Histórico permite buscar e filtrar ocorrências e avaliar uma única vez as concluídas. Comentários e avaliações ficam associados à ocorrência e persistem entre recarregamentos.
-
-Administradores consultam a fila compartilhada de revisão e podem assumir uma ocorrência pendente, definindo sua prioridade. Depois, ela aparece na lista do responsável; somente esse ADMIN pode operar o atendimento. O salvamento registra alterações efetivas no histórico; cancelamentos exigem motivo e ocorrências finalizadas ficam em modo somente leitura.
-
-A página administrativa de ocorrências finalizadas reúne, para consulta, todas as concluídas e canceladas, inclusive sem responsável. O filtro temporal usa a data do evento de encerramento; registros sem esse evento permanecem visíveis quando nenhum período é selecionado.
-
-As listagens administrativas de revisão, atendimentos próprios e finalizadas são independentes. Revisão e detalhes de finalizadas abrem em páginas próprias; os filtros ficam na URL e são preservados ao voltar. O histórico do usuário e as listagens administrativas permitem pesquisar e filtrar por status, prioridade e período e exibem cinco registros por página no desktop e no mobile. Não há controle de ordenação. As páginas home admin e home user apresentam as três ocorrências mais recentes, sem paginação.
-
-A persistência é local ao navegador e não sincroniza alterações entre dispositivos. A integração futura exige autenticação, autorização e persistência reais no servidor.
+As listagens administrativas de revisão, atendimentos próprios e finalizadas são independentes. Os filtros ficam na URL e são preservados ao voltar. A busca, os filtros e a paginação são feitos pela API, com cinco registros por página no desktop e no mobile. As páginas home admin e home user apresentam as três ocorrências mais recentes, sem paginação.
 
 ### TanStack Query
 
-O `QueryProvider` e o cliente da fundação permanecem no projeto para uso futuro; o fluxo simulado atual utiliza Context API.
+As consultas ficam em `src/hooks/useOccurrences.ts` e guardam as respostas em cache na memória. Depois de criar ou alterar uma ocorrência, `useRefreshOccurrences` atualiza os dados exibidos. O cache é apagado no login e no logout, para que uma conta não veja dados de outra.
 
 ### Axios
 
-O cliente HTTP fica em `src/services/api/client.ts`, utiliza `VITE_API_URL` como URL base e tem timeout documentado de dez segundos. A configuração inicial inclui interceptadores de requisição e resposta. O fluxo simulado atual não utiliza esse cliente; a integração com endpoints reais é uma etapa futura.
+O cliente HTTP fica em `src/services/api/client.ts` e as demais responsabilidades estão separadas na mesma pasta:
+
+| Arquivo          | Finalidade                                            |
+| ---------------- | ----------------------------------------------------- |
+| `client.ts`      | Enviar o token e encerrar a sessão quando ele expira  |
+| `auth.ts`        | Login, cadastro, sessão atual e logout                |
+| `occurrences.ts` | Consultas e alterações de ocorrências                 |
+| `mappers.ts`     | Converter as respostas da API para os tipos das telas |
+| `errors.ts`      | Converter falhas em mensagens para o usuário          |
+
+O tempo limite é de 70 segundos, porque o servidor gratuito pode levar cerca de um minuto para iniciar após um período sem uso. Depois de cinco segundos de espera, a tela informa que o servidor está iniciando.
 
 ## Testes e desenvolvimento com TDD
 
@@ -142,7 +150,9 @@ A infraestrutura utiliza Jest com `jsdom`, `ts-jest`, alias de importação e in
 
 - `src/test/utils/string.test.ts`: funções utilitárias.
 - `src/test/app/router/authRouting.test.tsx`: login, redirecionamentos e proteção por perfil.
-- `src/test/utils/storageUtils.test.ts`: validação da persistência de ocorrências.
+- `src/test/services/api.test.ts`: token, sessão expirada e mensagens de erro.
+
+Os testes não acessam a API real. `src/test/mocks/api.tsx` simula as respostas: `renderApp` abre o aplicativo em um endereço, com o usuário e as rotas informadas, e devolve as chamadas realizadas.
 
 Para trabalhar com testes em execução contínua:
 
@@ -171,32 +181,34 @@ npm run build
 
 O comando `npm run format` pode ser utilizado para padronizar o código antes do commit; ele modifica os arquivos formatados.
 
+As mesmas verificações são executadas automaticamente pelo GitHub Actions (`.github/workflows/ci.yml`) a cada pull request e a cada push na `main`.
+
 ## Estado da implementação
 
-Na execução da suíte com cobertura em **17/12/2026**, foram obtidos os seguintes resultados:
+Na execução da suíte com cobertura em **27/12/2026**, foram obtidos os seguintes resultados:
 
 | Verificação                            | Resultado registrado              |
 | -------------------------------------- | --------------------------------- |
-| Testes                                 | 252 testes aprovados em 19 suítes |
-| Cobertura de instruções (_statements_) | 91,60%                            |
-| Cobertura de ramificações (_branches_) | 82,77%                            |
-| Cobertura de funções                   | 87,80%                            |
-| Cobertura de linhas                    | 91,81%                            |
+| Testes                                 | 105 testes aprovados em 15 suítes |
+| Cobertura de instruções (_statements_) | 92,38%                            |
+| Cobertura de ramificações (_branches_) | 81,63%                            |
+| Cobertura de funções                   | 87,71%                            |
+| Cobertura de linhas                    | 92,63%                            |
 
 Os resultados refletem essa execução com a configuração atual do Jest, que exclui os providers e a entrada principal da medição. Não garantem o estado do repositório após alterações posteriores. Os percentuais de cobertura podem variar conforme a implementação e os arquivos incluídos na medição.
 
 ### Estado atual
 
-- Rotas protegidas e autenticação simulada com persistência local.
-- Dados de ocorrências centralizados em Context API e `localStorage`.
+- Rotas protegidas e autenticação real, com sessão controlada pela API.
+- Ocorrências, histórico e indicadores consultados e gravados na API.
 - Configuração de TypeScript, formatação, análise estática e testes.
-- Os fluxos USER de criação, detalhes, comentários, histórico e avaliação usam dados simulados.
-- Fluxos ADMIN de gerenciamento, atendimento, indicadores e relatórios usam dados simulados.
+- Fluxos USER de criação, detalhes, comentários, histórico e avaliação integrados à API.
+- Fluxos ADMIN de revisão, atendimento, finalizadas, indicadores e relatórios integrados à API.
 - Ajustes de fidelidade visual permanecem pendentes.
 
 ### Próximas etapas
 
 - Concluir perfil e ajustes visuais conforme o planejamento.
-- Integrar os serviços aos endpoints reais do backend.
+- Publicar o frontend e incluir seu endereço em `CORS_ORIGINS` na API.
 - Criar componentes reutilizáveis e ampliar os testes.
 - Reavaliar e aumentar gradualmente a cobertura mínima.

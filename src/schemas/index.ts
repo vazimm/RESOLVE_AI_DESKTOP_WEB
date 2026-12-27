@@ -45,8 +45,7 @@ export const createOccurrenceSchema = z.object({
     .trim()
     .min(1, 'Categoria é obrigatória')
     .refine(isOccurrenceCategory, 'Selecione uma categoria válida'),
-  location: z.string().trim().min(1, 'Local é obrigatório'),
-  photoDataUrl: z.string().startsWith('data:image/').optional(),
+  location: z.string().trim().min(1, 'Local é obrigatório').max(200),
 });
 
 export const updateOccurrenceSchema = z
@@ -54,8 +53,8 @@ export const updateOccurrenceSchema = z
     responsable: z.number().int().positive().max(MAX_DOMAIN_ID).optional(),
     priority: prioritySchema.optional(),
     status: occurrenceStatusSchema.optional(),
-    solutionApplied: z.string().optional(),
-    cancellationReason: z.string().trim().optional(),
+    solutionApplied: z.string().trim().max(5000).optional(),
+    cancellationReason: z.string().trim().max(500).optional(),
   })
   .superRefine((data, ctx) => {
     if (data.status === 'cancelado' && !data.cancellationReason) {
@@ -75,7 +74,7 @@ export const evaluationSchema = z.object({
     z.literal(4),
     z.literal(5),
   ]),
-  comment: z.string().optional(),
+  comment: z.string().trim().max(1000).optional(),
 });
 
 export const commentSchema = z.object({

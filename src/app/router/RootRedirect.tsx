@@ -1,11 +1,12 @@
 import { useAuth } from '@/app/providers';
+import { Loading } from '@/components/Loading';
 import { Navigate } from 'react-router-dom';
 
 export function RootRedirect() {
   const { user, isLoading } = useAuth();
 
   if (isLoading) {
-    return <div>Carregando...</div>;
+    return <Loading />;
   }
 
   if (!user) {

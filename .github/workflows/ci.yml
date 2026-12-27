@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validacao:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v7
+
+      - name: Configurar o Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Verificar tipos
+        run: npm run typecheck
+
+      - name: Verificar tipos dos testes
+        run: npm run typecheck:test
+
+      - name: Executar Oxlint
+        run: npm run lint
+
+      - name: Executar ESLint
+        run: npm run lint:eslint
+
+      - name: Executar testes
+        run: npm test -- --runInBand
+
+      - name: Gerar build
+        run: npm run build

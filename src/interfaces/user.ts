@@ -10,16 +10,10 @@ export interface User {
 
 export interface AuthContextType {
   user: User | null;
-  isAuthenticated: boolean;
   isLoading: boolean;
   login: (email: string, password: string) => Promise<User>;
-  signup: (
-    name: string,
-    email: string,
-    password: string,
-    role?: UserRole
-  ) => Promise<void>;
-  logout: () => Promise<void>;
+  signup: (form: SignupFormData) => Promise<User>;
+  logout: () => void;
   error: string | null;
 }
 

@@ -1,4 +1,5 @@
 import { AppLayout } from '@/app/layouts/AppLayout';
+import { Loading } from '@/components/Loading';
 import type { ProtectedRouteProps } from '@/interfaces';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from './authContext';
@@ -10,7 +11,7 @@ export function ProtectedRoute({
   const { user, isLoading } = useAuth();
 
   if (isLoading) {
-    return <div>Carregando...</div>;
+    return <Loading />;
   }
 
   if (!user) {

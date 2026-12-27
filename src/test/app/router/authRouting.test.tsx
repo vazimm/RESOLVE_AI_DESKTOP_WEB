@@ -1,147 +1,229 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { AuthProvider } from '@/app/providers/AuthProvider';
-import { ProtectedRoute } from '@/app/providers/ProtectedRoute';
-import { Login } from '@/features/auth/pages/Login';
-import { Signup } from '@/features/auth/pages/Signup';
-import { mockUsers } from '@/test/mocks/users';
-import { RootRedirect } from '@/app/router/RootRedirect';
+import {
+  failure,
+  manager,
+  mockApi,
+  page,
+  renderApp,
+  requester,
+} from '@/test/mocks/api';
+import { storageKeys } from '@/utils/storageKeys';
 
-function renderRoutes(path: string) {
-  return render(
-    <MemoryRouter initialEntries={[path]}>
-      <AuthProvider>
-        <Routes>
-          <Route path="/" element={<RootRedirect />} />
-          <Route path="/login" element={<Login />} />
-          <Route path="/signup" element={<Signup />} />
-          <Route
-            path="/app/occurrences"
-            element={
-              <ProtectedRoute requiredRole="user">
-                <p>Página USER</p>
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/admin/dashboard"
-            element={
-              <ProtectedRoute requiredRole="admin">
-                <p>Página ADMIN</p>
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/app/profile"
-            element={
-              <ProtectedRoute>
-                <p>Perfil compartilhado</p>
-              </ProtectedRoute>
-            }
-          />
-        </Routes>
-      </AuthProvider>
-    </MemoryRouter>
-  );
+const statistics = {
+  total: 0,
+  open: 0,
+  byStatus: {
+    analise_pendente: 0,
+    em_analise: 0,
+    em_atendimento: 0,
+    concluido: 0,
+    cancelado: 0,
+  },
+  byPriority: { baixa: 0, media: 0, alta: 0, critica: 0 },
+  evaluated: 0,
+  completionRate: 0,
+  averageRating: '0',
+};
+
+const homeRoutes = {
+  'GET /occurrences': page([]),
+  'GET /admin/occurrences': page([]),
+  'GET /admin/statistics': statistics,
+};
+
+const findLogin = () =>
+  screen.findByRole('heading', { name: 'Bem-vindo de volta' });
+
+async function fillLogin(user: ReturnType<typeof userEvent.setup>) {
+  await user.type(await screen.findByLabelText('Email'), 'maria@example.com');
+  await user.type(screen.getByLabelText('Senha'), 'segredo');
+  await user.click(screen.getByRole('button', { name: 'Entrar' }));
+}
+
+async function fillSignup(
+  user: ReturnType<typeof userEvent.setup>,
+  confirmation: string
+) {
+  await user.type(await screen.findByLabelText('Nome'), 'João Silva');
+  await user.type(screen.getByLabelText('Email'), 'joao@example.com');
+  await user.type(screen.getByLabelText('Senha', { exact: true }), 'segredo');
+  await user.type(screen.getByLabelText('Confirmar Senha'), confirmation);
+  await user.click(screen.getByRole('button', { name: 'Cadastrar' }));
 }
 
 afterEach(() => localStorage.clear());
 
-it('redireciona visitante da raiz para login sem sidebar', async () => {
-  renderRoutes('/');
-  expect(
-    await screen.findByRole('heading', { name: 'Bem-vindo de volta' })
-  ).toBeInTheDocument();
-  expect(
-    screen.queryByRole('navigation', { name: 'Navegação principal' })
-  ).not.toBeInTheDocument();
+it('leva o visitante da raiz para o login, com os campos vazios', async () => {
+  const requests = await renderApp('/', null);
+  expect(await findLogin()).toBeInTheDocument();
+  expect(screen.getByLabelText('Email')).toHaveValue('');
+  expect(screen.getByLabelText('Senha')).toHaveValue('');
+  expect(requests).toEqual([]);
 });
 
 it.each([
-  [0, 'Página USER'],
-  [1, 'Página ADMIN'],
+  { account: requester, title: 'Minhas ocorrências' },
+  { account: manager, title: 'Visão geral' },
 ])(
-  'restaura sessão e redireciona para a página do perfil %i',
-  async (index, title) => {
-    localStorage.setItem(
-      'resolve-ai-auth-user',
-      JSON.stringify(mockUsers[index].id)
-    );
-    renderRoutes('/');
-    expect(await screen.findByText(title)).toBeInTheDocument();
+  'entra e abre a página inicial do perfil $account.role',
+  async ({ account, title }) => {
+    const user = userEvent.setup();
+    const requests = await renderApp('/login', null, {
+      ...homeRoutes,
+      'POST /auth/sessions': { accessToken: 'novo-token', user: account },
+    });
+    await fillLogin(user);
+    expect(
+      await screen.findByRole('heading', { name: title, level: 1 })
+    ).toBeInTheDocument();
+    expect(requests[0].body).toEqual({
+      email: 'maria@example.com',
+      password: 'segredo',
+    });
   }
 );
 
-it('redireciona login ADMIN ao dashboard', async () => {
+it('mostra uma única mensagem quando a senha está errada', async () => {
   const user = userEvent.setup();
-  renderRoutes('/login');
-  await user.clear(screen.getByLabelText('Email'));
-  await user.type(screen.getByLabelText('Email'), 'maria@example.com');
-  await user.click(screen.getByRole('button', { name: 'Entrar' }));
-  expect(await screen.findByText('Página ADMIN')).toBeInTheDocument();
+  await renderApp('/login', null, {
+    'POST /auth/sessions': failure(401, 'E-mail ou senha inválidos.'),
+  });
+  await fillLogin(user);
+  expect(await screen.findAllByText('E-mail ou senha inválidos.')).toHaveLength(
+    1
+  );
+  expect(localStorage).toHaveLength(0);
 });
 
-it('redireciona login USER para suas ocorrências', async () => {
+it('confere a confirmação da senha e cadastra a conta', async () => {
   const user = userEvent.setup();
-  renderRoutes('/login');
-  await user.click(screen.getByRole('button', { name: 'Entrar' }));
-  expect(await screen.findByText('Página USER')).toBeInTheDocument();
-});
-
-it('valida confirmação e cadastra USER com sessão persistida', async () => {
-  const user = userEvent.setup();
-  renderRoutes('/signup');
-  await user.type(screen.getByLabelText('Nome'), 'Pessoa Nova');
-  await user.type(screen.getByLabelText('Email'), 'nova@example.com');
-  await user.type(screen.getByLabelText('Senha', { exact: true }), 'password');
-  await user.type(screen.getByLabelText('Confirmar Senha'), 'diferente');
-  await user.click(screen.getByRole('button', { name: 'Cadastrar' }));
+  const requests = await renderApp('/signup', null, {
+    ...homeRoutes,
+    'POST /users': { accessToken: 'novo-token', user: requester },
+  });
+  await fillSignup(user, 'diferente');
   expect(screen.getByText('Senhas não conferem')).toBeInTheDocument();
-  expect(localStorage.getItem('resolve-ai-registered-users')).toBeNull();
+  expect(requests).toEqual([]);
+
   await user.clear(screen.getByLabelText('Confirmar Senha'));
-  await user.type(screen.getByLabelText('Confirmar Senha'), 'password');
+  await user.type(screen.getByLabelText('Confirmar Senha'), 'segredo');
   await user.click(screen.getByRole('button', { name: 'Cadastrar' }));
-  expect(await screen.findByText('Página USER')).toBeInTheDocument();
-  const session = JSON.parse(localStorage.getItem('resolve-ai-auth-user')!);
-  const users = JSON.parse(
-    localStorage.getItem('resolve-ai-registered-users')!
-  );
-  expect(session).toBe(3);
-  expect(users).toContainEqual(
-    expect.objectContaining({
-      id: session,
-      name: 'Pessoa Nova',
-      email: 'nova@example.com',
-      role: 'user',
-    })
-  );
-  expect(users[0]).not.toHaveProperty('password');
-});
-
-it('bloqueia acesso USER à rota ADMIN por URL', async () => {
-  localStorage.setItem('resolve-ai-auth-user', JSON.stringify(mockUsers[0].id));
-  renderRoutes('/admin/dashboard');
-  await waitFor(() =>
-    expect(
-      screen.getByRole('heading', { name: 'Bem-vindo de volta' })
-    ).toBeInTheDocument()
-  );
-  expect(screen.queryByText('Página ADMIN')).not.toBeInTheDocument();
-});
-
-it('bloqueia acesso ADMIN à rota USER por URL', async () => {
-  localStorage.setItem('resolve-ai-auth-user', JSON.stringify(mockUsers[1].id));
-  renderRoutes('/app/occurrences');
   expect(
-    await screen.findByRole('heading', { name: 'Bem-vindo de volta' })
+    await screen.findByRole('heading', { name: 'Minhas ocorrências', level: 1 })
   ).toBeInTheDocument();
-  expect(screen.queryByText('Página USER')).not.toBeInTheDocument();
+  expect(requests[0].body).toEqual({
+    name: 'João Silva',
+    email: 'joao@example.com',
+    password: 'segredo',
+    confirmPassword: 'segredo',
+  });
 });
 
-it('permite acesso ADMIN ao perfil compartilhado após restaurar sessão', async () => {
-  localStorage.setItem('resolve-ai-auth-user', JSON.stringify(mockUsers[1].id));
-  renderRoutes('/app/profile');
-  expect(await screen.findByText('Perfil compartilhado')).toBeInTheDocument();
+it('informa quando o email já está cadastrado', async () => {
+  const user = userEvent.setup();
+  await renderApp('/signup', null, {
+    'POST /users': failure(409, 'E-mail já cadastrado.'),
+  });
+  await fillSignup(user, 'segredo');
+  expect(await screen.findAllByText('E-mail já cadastrado.')).toHaveLength(1);
+});
+
+it.each([
+  { account: requester, title: 'Minhas ocorrências' },
+  { account: manager, title: 'Visão geral' },
+])(
+  'restaura a sessão do perfil $account.role ao recarregar',
+  async ({ account, title }) => {
+    await renderApp('/', account, homeRoutes);
+    expect(
+      await screen.findByRole('heading', { name: title, level: 1 })
+    ).toBeInTheDocument();
+  }
+);
+
+it.each([
+  { path: '/admin/dashboard', account: requester },
+  { path: '/app/occurrences', account: manager },
+])(
+  'bloqueia o acesso a $path pelo perfil $account.role',
+  async ({ path, account }) => {
+    await renderApp(path, account, homeRoutes);
+    expect(await findLogin()).toBeInTheDocument();
+  }
+);
+
+it('permite que o gestor abra o perfil compartilhado', async () => {
+  await renderApp('/app/profile', manager);
+  expect(
+    await screen.findByRole('heading', { name: 'Informações Pessoais' })
+  ).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Relatórios' })).toBeInTheDocument();
+});
+
+it('pede um novo login quando a sessão expira durante o uso', async () => {
+  await renderApp('/app/occurrences', requester, {
+    'GET /occurrences': failure(401, 'Token inválido.'),
+  });
+  expect(await findLogin()).toBeInTheDocument();
+  expect(
+    screen.getByText('Sua sessão expirou. Entre novamente.')
+  ).toBeInTheDocument();
+  expect(localStorage).toHaveLength(0);
+});
+
+it('mantém a sessão guardada quando falta conexão ao recarregar', async () => {
+  await renderApp('/app/occurrences', requester, { 'GET /auth/me': failure() });
+  expect(await findLogin()).toBeInTheDocument();
+  expect(
+    screen.getByText(/Não foi possível conectar ao servidor/)
+  ).toBeInTheDocument();
+  expect(localStorage.getItem(storageKeys.token)).toBe('token-de-teste');
+});
+
+it('encerra a sessão no servidor e no navegador ao sair', async () => {
+  const user = userEvent.setup();
+  const requests = await renderApp('/app/profile', requester, {
+    'DELETE /auth/sessions/current': '',
+  });
+  await user.click(await screen.findByRole('button', { name: 'Fazer Logout' }));
+  expect(await findLogin()).toBeInTheDocument();
+  expect(localStorage).toHaveLength(0);
+  expect(requests.at(-1)).toMatchObject({
+    route: 'DELETE /auth/sessions/current',
+    token: 'Bearer token-de-teste',
+  });
+});
+
+it('sai do navegador mesmo quando o servidor não responde', async () => {
+  const user = userEvent.setup();
+  await renderApp('/app/profile', requester, {
+    'DELETE /auth/sessions/current': failure(),
+  });
+  await user.click(await screen.findByRole('button', { name: 'Fazer Logout' }));
+  expect(await findLogin()).toBeInTheDocument();
+  expect(localStorage).toHaveLength(0);
+});
+
+it('acompanha a troca de conta feita em outra aba', async () => {
+  await renderApp('/app/profile', requester);
+  expect(await screen.findByText('João Silva')).toBeInTheDocument();
+
+  mockApi({ 'GET /auth/me': manager });
+  localStorage.setItem(storageKeys.token, 'outro-token');
+  act(() => {
+    window.dispatchEvent(
+      new StorageEvent('storage', { key: storageKeys.token })
+    );
+  });
+  expect(await screen.findByText('Maria Santos')).toBeInTheDocument();
+
+  localStorage.clear();
+  act(() => {
+    window.dispatchEvent(new StorageEvent('storage', { key: null }));
+  });
+  await waitFor(() =>
+    expect(screen.queryByText('Maria Santos')).not.toBeInTheDocument()
+  );
+  expect(await findLogin()).toBeInTheDocument();
 });

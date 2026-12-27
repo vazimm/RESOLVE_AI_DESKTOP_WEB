@@ -30,25 +30,30 @@ export function OccurrenceFilters({
         value={values.search}
         onChange={(event) => onChange('search', event.target.value)}
         placeholder="Buscar ocorrência"
+        maxLength={200}
       />
-      <label
-        htmlFor={`${id}-status`}
-        className="occurrence-filters-status-label"
-      >
-        Filtrar por Status:
-      </label>
-      <select
-        id={`${id}-status`}
-        value={values.status}
-        onChange={(event) => onChange('status', event.target.value)}
-      >
-        <option value="">{allStatusesLabel}</option>
-        {selectableStatuses.map(({ value, label }) => (
-          <option key={value} value={value}>
-            {label}
-          </option>
-        ))}
-      </select>
+      {selectableStatuses.length > 0 && (
+        <>
+          <label
+            htmlFor={`${id}-status`}
+            className="occurrence-filters-status-label"
+          >
+            Filtrar por Status:
+          </label>
+          <select
+            id={`${id}-status`}
+            value={values.status}
+            onChange={(event) => onChange('status', event.target.value)}
+          >
+            <option value="">{allStatusesLabel}</option>
+            {selectableStatuses.map(({ value, label }) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </>
+      )}
       <label htmlFor={`${id}-period`}>Período:</label>
       <select
         id={`${id}-period`}

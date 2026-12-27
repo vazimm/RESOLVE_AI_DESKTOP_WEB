@@ -2,20 +2,22 @@ import type { Occurrence } from '@/interfaces';
 import { StatusBadge } from '@/components/StatusBadge';
 import { formatOccurrenceId } from '@/utils/occurrenceId';
 import { priorityLabels } from '@/utils/priorityLabels';
-import { UserStorage } from '@/utils/userStorage';
+import { getRequesterName } from '@/utils/occurrenceRules';
 import { Pagination } from '@/components/Pagination';
-import { usePagination } from '@/hooks/usePagination';
+import { QueryStatus } from '@/components/QueryStatus';
+import type { useOccurrenceList } from '@/hooks/useOccurrences';
 
 export function OccurrenceTable({
-  occurrences,
+  list,
   actionLabel,
   onSelect,
 }: {
-  occurrences: Occurrence[];
+  list: ReturnType<typeof useOccurrenceList>;
   actionLabel: string;
   onSelect: (occurrence: Occurrence) => void;
 }) {
-  const pagination = usePagination(occurrences.length);
+  const { occurrences, error, refetch } = list;
+  if (!occurrences) return <QueryStatus error={error} refetch={refetch} />;
   if (!occurrences.length) {
     return <p className="admin-empty">Nenhuma ocorrência encontrada</p>;
   }
@@ -34,13 +36,12 @@ export function OccurrenceTable({
           </tr>
         </thead>
         <tbody>
-          {occurrences.map((occurrence, index) => (
-            <tr key={occurrence.id} className={pagination.isVisible(index) ? '' : 'page-hidden'}>
+          {occurrences.map((occurrence) => (
+            <tr key={occurrence.id}>
               <td data-label="ID">{formatOccurrenceId(occurrence.id)}</td>
               <td data-label="Título">{occurrence.title}</td>
               <td data-label="Usuário">
-                {UserStorage.getUserById(occurrence.createdById)?.name ??
-                  'Usuário indisponível'}
+                {getRequesterName(occurrence)}
               </td>
               <td data-label="Status">
                 <StatusBadge status={occurrence.status} />
@@ -64,7 +65,7 @@ export function OccurrenceTable({
         </tbody>
       </table>
     </div>
-    <Pagination {...pagination} />
+    <Pagination {...list} />
     </>
   );
 }

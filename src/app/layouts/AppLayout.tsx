@@ -14,7 +14,6 @@ export function AppLayout({
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const { logout } = useAuth();
-  const [logoutError, setLogoutError] = useState('');
   const [menuPath, setMenuPath] = useState<string | null>(null);
   const [lastPath, setLastPath] = useState(pathname);
   if (pathname !== lastPath) {
@@ -62,19 +61,10 @@ export function AppLayout({
     return pathname === to || pathname.startsWith(`${to}/`);
   };
 
-  const handleLogout = async () => {
+  const handleLogout = () => {
     closeMenu();
-    setLogoutError('');
-    try {
-      await logout();
-      navigate('/login');
-    } catch (error) {
-      setLogoutError(
-        error instanceof Error
-          ? error.message
-          : 'Não foi possível encerrar a sessão.'
-      );
-    }
+    logout();
+    navigate('/login');
   };
 
   useEffect(() => {
@@ -138,11 +128,6 @@ export function AppLayout({
             Fazer Logout
           </button>
         </nav>
-        {logoutError && (
-          <div role="alert" className="error-banner app-logout-error">
-            {logoutError}
-          </div>
-        )}
       </aside>
       <div className="mobile-header">Resolve Aí</div>
       <main className="app-main" inert={menuOpen}>{children}</main>
@@ -196,9 +181,6 @@ export function AppLayout({
           Sair
         </button>
       </nav>
-      {logoutError && (
-        <div aria-live="polite" className="mobile-logout-error">{logoutError}</div>
-      )}
     </div>
   );
 }

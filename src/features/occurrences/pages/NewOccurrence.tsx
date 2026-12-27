@@ -1,38 +1,16 @@
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '@/app/providers';
-import { useOccurrence } from '@/app/providers';
+import { useRefreshOccurrences } from '@/hooks/useOccurrences';
+import { createOccurrence } from '@/services/api';
 import { createOccurrenceSchema } from '@/schemas';
 import { z } from 'zod';
 import { categoryLabels } from '@/utils/categories';
+import { preparePhoto } from '@/utils/image';
 import '@/styles/occurrences.css';
-
-function readImage(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result !== 'string') {
-        reject(new Error('Não foi possível ler a imagem.'));
-        return;
-      }
-      const dataUrl = reader.result;
-      const image = new Image();
-      image.onload = () => resolve(dataUrl);
-      image.onerror = () =>
-        reject(new Error('A imagem está corrompida ou não pode ser lida.'));
-      image.src = dataUrl;
-    };
-    reader.onerror = () => reject(new Error('Não foi possível ler a imagem.'));
-    reader.onabort = () =>
-      reject(new Error('A leitura da imagem foi interrompida.'));
-    reader.readAsDataURL(file);
-  });
-}
 
 export default function NewOccurrence() {
   const navigate = useNavigate();
-  const { user } = useAuth();
-  const { createOccurrence } = useOccurrence();
+  const refreshOccurrences = useRefreshOccurrences();
 
   const [formData, setFormData] = useState<
     z.infer<typeof createOccurrenceSchema>
@@ -75,12 +53,6 @@ export default function NewOccurrence() {
     try {
       const validatedData = createOccurrenceSchema.parse(formData);
 
-      if (!user) {
-        setErrors({ form: 'Usuário não autenticado' });
-        setIsSubmitting(false);
-        return;
-      }
-
       let photoDataUrl: string | undefined;
       if (photo) {
         if (!['image/jpeg', 'image/png', 'image/webp'].includes(photo.type)) {
@@ -94,7 +66,7 @@ export default function NewOccurrence() {
           return;
         }
         try {
-          photoDataUrl = await readImage(photo);
+          photoDataUrl = await preparePhoto(photo);
         } catch (error) {
           setErrors({
             photo:
@@ -107,11 +79,8 @@ export default function NewOccurrence() {
         }
       }
 
-      await createOccurrence({
-        ...validatedData,
-        photoDataUrl,
-        createdBy: user,
-      });
+      await createOccurrence({ ...validatedData, photoDataUrl });
+      void refreshOccurrences();
 
       navigate('/app/occurrences');
     } catch (error) {

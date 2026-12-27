@@ -11,6 +11,7 @@ const eventLabels: Record<HistoryEventType, string> = {
   assignee_assigned: 'Atribuição de responsável',
   assignee_changed: 'Alteração de responsável',
   solution_updated: 'Atualização do atendimento',
+  observation_updated: 'Observação do atendimento',
   comment_added: 'Comentário',
   evaluated: 'Avaliação',
 };

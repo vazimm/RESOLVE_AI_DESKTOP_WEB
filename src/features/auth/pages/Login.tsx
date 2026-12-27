@@ -1,4 +1,5 @@
 import { useAuth } from '@/app/providers';
+import { Loading } from '@/components/Loading';
 import { loginSchema } from '@/schemas';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -8,15 +9,13 @@ export function Login() {
   const navigate = useNavigate();
   const { login, isLoading, error: authError } = useAuth();
 
-  const [email, setEmail] = useState('joao@example.com');
-  const [password, setPassword] = useState('password');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [localError, setLocalError] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrors({});
-    setLocalError(null);
 
     const result = loginSchema.safeParse({ email, password });
 
@@ -31,15 +30,15 @@ export function Login() {
     }
 
     try {
-      const authenticatedUser = await login(email, password);
+      const authenticatedUser = await login(result.data.email, password);
       navigate(
         authenticatedUser.role === 'admin'
           ? '/admin/dashboard'
           : '/app/occurrences',
         { replace: true }
       );
-    } catch (err) {
-      setLocalError(err instanceof Error ? err.message : 'Erro ao fazer login');
+    } catch {
+      // A mensagem é exibida a partir do erro do AuthProvider.
     }
   };
 
@@ -58,7 +57,6 @@ export function Login() {
         <h1>Bem-vindo de volta</h1>
         <p className="auth-subtitle">Acesse suas solicitações.</p>
 
-        {localError && <div className="error-banner">{localError}</div>}
         {authError && <div className="error-banner">{authError}</div>}
 
         <form onSubmit={handleSubmit}>
@@ -69,6 +67,7 @@ export function Login() {
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              autoComplete="email"
               placeholder="seu@email.com"
               disabled={isLoading}
             />
@@ -82,6 +81,7 @@ export function Login() {
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
+              autoComplete="current-password"
               placeholder="Sua senha"
               disabled={isLoading}
             />
@@ -94,16 +94,11 @@ export function Login() {
             {isLoading ? 'Entrando...' : 'Entrar'}
           </button>
         </form>
+        {isLoading && <Loading />}
 
         <p className="auth-footer">
           Não tem conta? <Link to="/signup">Cadastre-se</Link>
         </p>
-
-        <div className="demo-credentials">
-          <p>Acesso simulado: a senha não é armazenada nem verificada.</p>
-          <p>Demo USER: joao@example.com / password</p>
-          <p>Demo ADMIN: maria@example.com / password</p>
-        </div>
       </div>
     </div>
   );

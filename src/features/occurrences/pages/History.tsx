@@ -1,47 +1,20 @@
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '@/app/providers';
-import { useOccurrence } from '@/app/providers';
 import { StatusBadge } from '@/components/StatusBadge';
 import { OccurrenceFilters } from '@/components/OccurrenceFilters';
-import {
-  filterOccurrences,
-  useOccurrenceFilters,
-} from '@/hooks/useOccurrenceFilters';
+import { Pagination } from '@/components/Pagination';
+import { QueryStatus } from '@/components/QueryStatus';
+import { useOccurrenceFilters } from '@/hooks/useOccurrenceFilters';
+import { useOccurrenceList } from '@/hooks/useOccurrences';
 import { canEvaluateOccurrence, hasEvaluation } from '@/utils/occurrenceRules';
 import { isStatusFinal } from '@/utils/statusTransitions';
 import { formatOccurrenceId } from '@/utils/occurrenceId';
-import { Pagination } from '@/components/Pagination';
-import { usePagination } from '@/hooks/usePagination';
+import { getPriorityLabel } from '@/utils/priorityLabels';
 import '@/styles/occurrences.css';
 
 export default function History() {
   const navigate = useNavigate();
-  const { user } = useAuth();
-  const { occurrences } = useOccurrence();
-
   const filters = useOccurrenceFilters();
-  const userOccurrences = filterOccurrences(
-    occurrences.filter((occ) => occ.createdById === user?.id),
-    filters.values
-  );
-  const pagination = usePagination(userOccurrences.length);
-
-  if (!user) {
-    return (
-      <div className="occurrences-container">
-        <div style={{ textAlign: 'center', padding: '40px' }}>
-          <h2>Usuário não autenticado</h2>
-          <button
-            className="btn btn-primary"
-            onClick={() => navigate('/login')}
-            style={{ marginTop: '20px' }}
-          >
-            Ir para Login
-          </button>
-        </div>
-      </div>
-    );
-  }
+  const list = useOccurrenceList('own', filters.values);
 
   const handleViewDetails = (id: number) => {
     navigate(`/app/occurrences/${id}`);
@@ -62,19 +35,21 @@ export default function History() {
 
       <OccurrenceFilters {...filters} />
 
-      {userOccurrences.length === 0 ? (
+      {!list.occurrences ? (
+        <QueryStatus error={list.error} refetch={list.refetch} />
+      ) : list.occurrences.length === 0 ? (
         <div style={{ textAlign: 'center', padding: '40px', color: '#7F8C8D' }}>
           <p>Nenhuma ocorrência encontrada</p>
         </div>
       ) : (
         <div className="occurrences-grid">
-          {userOccurrences.map((occurrence, index) => {
+          {list.occurrences.map((occurrence) => {
             const canEvaluate = canEvaluateOccurrence(occurrence);
 
             return (
               <div
                 key={occurrence.id}
-                className={`card${pagination.isVisible(index) ? '' : ' page-hidden'}`}
+                className="card"
                 style={{ padding: '16px' }}
               >
                 <div
@@ -119,7 +94,7 @@ export default function History() {
                           color: '#2C3E50',
                         }}
                       >
-                        {occurrence.priority ?? 'Não definida'}
+                        {getPriorityLabel(occurrence.priority)}
                       </span>
                     </div>
                   </div>
@@ -167,7 +142,7 @@ export default function History() {
           })}
         </div>
       )}
-      {userOccurrences.length > 0 && <Pagination {...pagination} />}
+      {!!list.occurrences?.length && <Pagination {...list} />}
     </div>
   );
 }

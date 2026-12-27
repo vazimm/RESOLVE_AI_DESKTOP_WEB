@@ -1,11 +1,16 @@
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/app/providers';
-import { useOccurrence } from '@/app/providers';
-import { useState } from 'react';
+import { QueryStatus } from '@/components/QueryStatus';
 import {
-  getAssignableUsers,
-  getCurrentResponsible,
-} from '@/utils/responsibleUsers';
+  useAssignableUsers,
+  useOccurrence,
+  useRefreshOccurrences,
+} from '@/hooks/useOccurrences';
+import type { AttendanceChanges, Occurrence } from '@/interfaces';
+import { updateAttendance } from '@/services/api';
+import { getFinalizationEvent } from '@/utils/finalization';
+import { getRequesterName } from '@/utils/occurrenceRules';
+import { useState } from 'react';
 import { StatusBadge } from '@/components/StatusBadge';
 import {
   validTransitions,
@@ -15,8 +20,30 @@ import {
 import { priorityLabels } from '@/utils/priorityLabels';
 import { updateOccurrenceSchema } from '@/schemas';
 import { formatOccurrenceId, parseOccurrenceId } from '@/utils/occurrenceId';
-import { UserStorage } from '@/utils/userStorage';
 import '@/styles/admin.css';
+
+function getChangedFields(
+  occurrence: Occurrence,
+  data: AttendanceChanges
+): AttendanceChanges {
+  const changes: AttendanceChanges = {};
+  if (data.responsable && data.responsable !== occurrence.responsableId)
+    changes.responsable = data.responsable;
+  if (data.priority && data.priority !== occurrence.priority)
+    changes.priority = data.priority;
+  if (data.status && data.status !== occurrence.status)
+    changes.status = data.status;
+  if (
+    data.solutionApplied !== undefined &&
+    data.solutionApplied !== (occurrence.solutionApplied ?? '')
+  )
+    changes.solutionApplied = data.solutionApplied;
+  if (data.cancellationReason)
+    changes.cancellationReason = data.cancellationReason;
+  return changes;
+}
+
+type Feedback = { type: 'success' | 'error'; text: string };
 
 export default function AttendanceForm() {
   const { id } = useParams<{ id: string }>();
@@ -28,44 +55,16 @@ function AttendanceFormContent() {
   const navigate = useNavigate();
   const { search } = useLocation();
   const { user } = useAuth();
-  const { occurrences, saveAttendance } = useOccurrence();
-
-  const occurrence = occurrences.find((o) => o.id === parseOccurrenceId(id));
-  const [responsibleUsers] = useState(() => {
-    try {
-      return { users: getAssignableUsers(), error: '' };
-    } catch (error) {
-      console.error('Erro ao carregar responsáveis:', error);
-      return {
-        users: [],
-        error: 'Não foi possível carregar os responsáveis administrativos.',
-      };
-    }
-  });
-
-  const cancellationEvent = occurrence?.history.findLast(
-    (event) =>
-      event.type === 'status_changed' &&
-      event.metadata?.newStatus === 'cancelado'
+  const { occurrence, notFound, error, refetch } = useOccurrence(
+    parseOccurrenceId(id)
   );
-  const cancellationReason =
-    cancellationEvent?.type === 'status_changed'
-      ? cancellationEvent.metadata.reason
-      : undefined;
-  const [formData, setFormData] = useState({
-    responsable: occurrence?.responsableId?.toString() ?? '',
-    priority: occurrence?.priority ?? '',
-    status: occurrence?.status ?? 'analise_pendente',
-    solutionApplied: occurrence?.solutionApplied ?? '',
-    cancellationReason:
-      typeof cancellationReason === 'string' ? cancellationReason : '',
-  });
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
 
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [successMessage, setSuccessMessage] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  if (!occurrence && !notFound) {
+    return <QueryStatus error={error} refetch={refetch} />;
+  }
 
-  if (!id || !occurrence) {
+  if (!occurrence) {
     return (
       <div className="admin-container">
         <div style={{ textAlign: 'center', padding: '40px' }}>
@@ -82,23 +81,7 @@ function AttendanceFormContent() {
     );
   }
 
-  if (!user || user.role !== 'admin') {
-    return (
-      <div className="admin-container">
-        <div style={{ textAlign: 'center', padding: '40px' }}>
-          <h2>Acesso negado</h2>
-          <button
-            className="btn btn-primary"
-            onClick={() => navigate('/')}
-            style={{ marginTop: '20px' }}
-          >
-            Voltar ao inicio
-          </button>
-        </div>
-      </div>
-    );
-  }
-  if (occurrence.responsableId !== user.id) {
+  if (occurrence.responsableId !== user?.id) {
     return (
       <div className="admin-container">
         <h2>Acesso negado</h2>
@@ -106,6 +89,40 @@ function AttendanceFormContent() {
       </div>
     );
   }
+
+  // Uma versão nova recria o formulário com os dados atuais da ocorrência.
+  return (
+    <AttendanceFields
+      key={occurrence.version}
+      occurrence={occurrence}
+      feedback={feedback}
+      setFeedback={setFeedback}
+    />
+  );
+}
+
+function AttendanceFields({
+  occurrence,
+  feedback,
+  setFeedback,
+}: {
+  occurrence: Occurrence;
+  feedback: Feedback | null;
+  setFeedback: (feedback: Feedback | null) => void;
+}) {
+  const navigate = useNavigate();
+  const { search } = useLocation();
+  const responsibleUsers = useAssignableUsers();
+  const refreshOccurrences = useRefreshOccurrences();
+  const [formData, setFormData] = useState({
+    responsable: occurrence.responsableId?.toString() ?? '',
+    priority: occurrence.priority ?? '',
+    status: occurrence.status,
+    solutionApplied: occurrence.solutionApplied ?? '',
+    cancellationReason: getFinalizationEvent(occurrence)?.metadata.reason ?? '',
+  });
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleChange = (
     e: React.ChangeEvent<
@@ -117,7 +134,7 @@ function AttendanceFormContent() {
       ...prev,
       [name]: value,
     }));
-    setSuccessMessage('');
+    setFeedback(null);
     if (errors[name]) {
       setErrors((prev) => {
         const updated = { ...prev };
@@ -130,57 +147,60 @@ function AttendanceFormContent() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrors({});
-    setSuccessMessage('');
-    const data =
-      formData.status === 'cancelado'
+    setFeedback(null);
+    const isCancelling = formData.status === 'cancelado';
+    const validation = updateOccurrenceSchema.safeParse(
+      isCancelling
         ? {
-            status: 'cancelado',
+            status: formData.status,
             cancellationReason: formData.cancellationReason,
           }
         : {
-            ...formData,
-            responsable: formData.responsable
-              ? Number(formData.responsable)
-              : undefined,
-            cancellationReason: undefined,
-          };
-    const validation = updateOccurrenceSchema.safeParse(data);
+            responsable: Number(formData.responsable),
+            priority: formData.priority,
+            status: formData.status,
+            solutionApplied: formData.solutionApplied,
+          }
+    );
     if (!validation.success) {
       const fieldErrors: Record<string, string> = {};
       validation.error.issues.forEach((issue) => {
-        fieldErrors[String(issue.path[0] ?? 'form')] = issue.message;
+        fieldErrors[String(issue.path[0])] = issue.message;
       });
       setErrors(fieldErrors);
       return;
     }
 
-    setIsSubmitting(true);
-    const result = await saveAttendance(occurrence.id, validation.data, user);
-    setIsSubmitting(false);
-    if (!result.success) {
-      setErrors({ form: result.error ?? 'Erro ao salvar atendimento' });
-    } else {
-      setFormData((previous) => ({
-        ...previous,
-        ...(validation.data.status === 'cancelado'
-          ? {
-              responsable: occurrence.responsableId?.toString() ?? '',
-              priority: occurrence.priority ?? '',
-              solutionApplied: occurrence.solutionApplied ?? '',
-            }
-          : {}),
-        cancellationReason: validation.data.cancellationReason ?? '',
-      }));
-      setSuccessMessage(
-        result.changed
-          ? 'Atendimento salvo com sucesso!'
-          : 'Nenhuma alteração foi feita'
-      );
+    const changes = getChangedFields(occurrence, validation.data);
+    if (Object.keys(changes).length === 0) {
+      setFeedback({ type: 'success', text: 'Nenhuma alteração foi feita' });
+      return;
     }
+
+    setIsSubmitting(true);
+    try {
+      await updateAttendance(occurrence.id, occurrence.version, changes);
+      if (changes.responsable) {
+        // Depois da transferência, só o novo responsável acessa o atendimento.
+        navigate({ pathname: '/admin/occurrences', search });
+        void refreshOccurrences();
+        return;
+      }
+      setFeedback({ type: 'success', text: 'Atendimento salvo com sucesso!' });
+    } catch (error) {
+      setFeedback({
+        type: 'error',
+        text:
+          error instanceof Error ? error.message : 'Erro ao salvar atendimento',
+      });
+    }
+    await refreshOccurrences();
+    setIsSubmitting(false);
   };
 
   const isFinal = isStatusFinal(occurrence.status);
-  const knownResponsible = responsibleUsers.users.some(
+  const assignableUsers = responsibleUsers.data ?? [];
+  const knownResponsible = assignableUsers.some(
     (r) => String(r.id) === formData.responsable
   );
 
@@ -214,16 +234,14 @@ function AttendanceFormContent() {
           >
             <StatusBadge status={occurrence.status} />
             <span style={{ color: '#7F8C8D', fontSize: '12px' }}>
-              Criado por:{' '}
-              {UserStorage.getUserById(occurrence.createdById)?.name ??
-                'Usuário indisponível'}
+              Criado por: {getRequesterName(occurrence)}
             </span>
           </div>
         </div>
 
         {/* Form */}
         <form onSubmit={handleSubmit} className="card">
-          {successMessage && (
+          {feedback?.type === 'success' && (
             <div
               role="status"
               style={{
@@ -234,11 +252,11 @@ function AttendanceFormContent() {
                 marginBottom: '16px',
               }}
             >
-              ✓ {successMessage}
+              ✓ {feedback.text}
             </div>
           )}
 
-          {(errors.form || responsibleUsers.error) && (
+          {(feedback?.type === 'error' || responsibleUsers.error) && (
             <div
               role="alert"
               style={{
@@ -250,7 +268,9 @@ function AttendanceFormContent() {
                 borderLeft: '4px solid #E74C3C',
               }}
             >
-              {errors.form || responsibleUsers.error}
+              {feedback?.type === 'error'
+                ? feedback.text
+                : 'Não foi possível carregar os responsáveis administrativos.'}
             </div>
           )}
 
@@ -263,18 +283,12 @@ function AttendanceFormContent() {
               onChange={handleChange}
               disabled={isFinal || formData.status === 'cancelado'}
             >
-              <option value="" disabled={Boolean(occurrence.responsableId)}>
-                Selecione um responsável
-              </option>
               {formData.responsable && !knownResponsible && (
                 <option value={formData.responsable} disabled>
-                  {(responsibleUsers.error
-                    ? undefined
-                    : getCurrentResponsible(occurrence)?.name) ??
-                    formData.responsable}
+                  {occurrence.responsableName ?? formData.responsable}
                 </option>
               )}
-              {responsibleUsers.users.map((r) => (
+              {assignableUsers.map((r) => (
                 <option key={r.id} value={r.id}>
                   {r.name}
                 </option>
@@ -294,7 +308,6 @@ function AttendanceFormContent() {
               onChange={handleChange}
               disabled={isFinal || formData.status === 'cancelado'}
             >
-              <option value="">Não definida</option>
               {Object.entries(priorityLabels).map(([value, label]) => (
                 <option key={value} value={value}>
                   {label}
@@ -338,6 +351,7 @@ function AttendanceFormContent() {
               value={formData.solutionApplied}
               onChange={handleChange}
               placeholder="Descreva a solução aplicada..."
+              maxLength={5000}
               rows={4}
               disabled={isFinal || formData.status === 'cancelado'}
             />
@@ -363,6 +377,7 @@ function AttendanceFormContent() {
                 value={formData.cancellationReason}
                 onChange={handleChange}
                 placeholder="Explique por que a ocorrência foi cancelada..."
+                maxLength={500}
                 rows={3}
                 disabled={isFinal}
                 required

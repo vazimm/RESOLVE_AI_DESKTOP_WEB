@@ -1,7 +1,6 @@
 .mobile-header,
 .mobile-bottom-bar,
 .mobile-menu-viewport,
-.mobile-logout-error,
 .reports-mobile-home,
 .mobile-detail-back {
   display: none;
@@ -118,18 +117,6 @@
   }
   .mobile-menu .app-nav-link span {
     font-size: 24px;
-  }
-  .mobile-logout-error {
-    display: block;
-    position: fixed;
-    z-index: 21;
-    bottom: var(--mobile-bottom-height);
-    left: 16px;
-    right: 16px;
-    padding: 12px;
-    color: #a42b2b;
-    background: #fff0ef;
-    overflow-wrap: anywhere;
   }
   .occurrences-container,
   .admin-container,

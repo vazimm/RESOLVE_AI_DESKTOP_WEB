@@ -1,16 +1,19 @@
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { AppLayout } from '@/app/layouts/AppLayout';
-import { AuthProvider } from '@/app/providers/AuthProvider';
-import { ProtectedRoute } from '@/app/providers/ProtectedRoute';
-import Profile from '@/features/profile/pages/Profile';
-import { mockUsers } from '@/test/mocks/users';
+import { AuthProvider, QueryProvider } from '@/app/providers';
 
-afterEach(() => {
-  jest.restoreAllMocks();
-  localStorage.clear();
-});
+afterEach(() => jest.restoreAllMocks());
+
+function Providers({ children }: { children: ReactNode }) {
+  return (
+    <QueryProvider>
+      <AuthProvider>{children}</AuthProvider>
+    </QueryProvider>
+  );
+}
 
 describe('AppLayout', () => {
   it('fecha o painel ao retornar ao breakpoint desktop', async () => {
@@ -31,9 +34,9 @@ describe('AppLayout', () => {
     const user = userEvent.setup();
     render(
       <MemoryRouter>
-        <AuthProvider>
+        <Providers>
           <AppLayout role="user"><p>Conteúdo</p></AppLayout>
-        </AuthProvider>
+        </Providers>
       </MemoryRouter>
     );
     await user.click(screen.getByRole('button', { name: 'Menu' }));
@@ -51,12 +54,12 @@ describe('AppLayout', () => {
     const user = userEvent.setup();
     render(
       <MemoryRouter initialEntries={['/app/profile']}>
-        <AuthProvider>
+        <Providers>
           <Routes>
             <Route path="/app/profile" element={<AppLayout role={role}><p>Perfil</p></AppLayout>} />
             <Route path={home} element={<p>Destino inicial</p>} />
           </Routes>
-        </AuthProvider>
+        </Providers>
       </MemoryRouter>
     );
     const bottom = screen.getByRole('navigation', { name: 'Navegação inferior' });
@@ -64,37 +67,18 @@ describe('AppLayout', () => {
     expect(screen.getByText('Destino inicial')).toBeInTheDocument();
   });
 
-  it('executa o logout existente pela barra inferior', async () => {
-    localStorage.setItem('resolve-ai-auth-user', JSON.stringify(mockUsers[0].id));
-    const user = userEvent.setup();
-    render(
-      <MemoryRouter initialEntries={['/app/profile']}>
-        <AuthProvider>
-          <Routes>
-            <Route path="/app/profile" element={<AppLayout role="user"><p>Perfil</p></AppLayout>} />
-            <Route path="/login" element={<p>Página de login</p>} />
-          </Routes>
-        </AuthProvider>
-      </MemoryRouter>
-    );
-    const bottom = screen.getByRole('navigation', { name: 'Navegação inferior' });
-    await user.click(within(bottom).getByRole('button', { name: 'Sair' }));
-    expect(screen.getByText('Página de login')).toBeInTheDocument();
-    expect(localStorage.getItem('resolve-ai-auth-user')).toBeNull();
-  });
-
   it('abre e fecha o menu com Escape preservando o conteúdo e o foco', async () => {
     const user = userEvent.setup();
     render(
       <MemoryRouter initialEntries={['/app/profile']}>
-        <AuthProvider>
+        <Providers>
           <AppLayout role="user">
             <label>
               Rascunho
               <input />
             </label>
           </AppLayout>
-        </AuthProvider>
+        </Providers>
       </MemoryRouter>
     );
     await user.type(screen.getByLabelText('Rascunho'), 'mantido');
@@ -116,9 +100,9 @@ describe('AppLayout', () => {
     const user = userEvent.setup();
     render(
       <MemoryRouter initialEntries={['/admin/dashboard']}>
-        <AuthProvider>
+        <Providers>
           <AppLayout role="admin"><p>Página</p></AppLayout>
-        </AuthProvider>
+        </Providers>
       </MemoryRouter>
     );
     await user.click(screen.getByRole('button', { name: 'Menu' }));
@@ -135,11 +119,11 @@ describe('AppLayout', () => {
   it('exibe navegação USER e destaca a página de nova ocorrência', () => {
     render(
       <MemoryRouter initialEntries={['/app/occurrences/new']}>
-        <AuthProvider>
+        <Providers>
           <AppLayout role="user">
             <p>Conteúdo</p>
           </AppLayout>
-        </AuthProvider>
+        </Providers>
       </MemoryRouter>
     );
 
@@ -154,94 +138,14 @@ describe('AppLayout', () => {
     ).not.toBeInTheDocument();
   });
 
-  it.each([0, 1])(
-    'permite logout pela sidebar no perfil %i preservando ocorrências',
-    async (index) => {
-      localStorage.setItem(
-        'resolve-ai-auth-user',
-        JSON.stringify(mockUsers[index].id)
-      );
-      localStorage.setItem('resolve-ai-occurrences', 'dados preservados');
-      const user = userEvent.setup();
-      render(
-        <MemoryRouter initialEntries={['/app/profile']}>
-          <AuthProvider>
-            <Routes>
-              <Route
-                path="/app/profile"
-                element={
-                  <ProtectedRoute>
-                    <Profile />
-                  </ProtectedRoute>
-                }
-              />
-              <Route path="/login" element={<p>Página de login</p>} />
-            </Routes>
-          </AuthProvider>
-        </MemoryRouter>
-      );
-      expect(
-        screen.getByRole('heading', { name: 'Informações Pessoais' })
-      ).toBeInTheDocument();
-      expect(
-        screen.queryByRole('heading', { name: 'Ações' })
-      ).not.toBeInTheDocument();
-      expect(
-        screen.getByRole('navigation', { name: 'Navegação principal' })
-      ).toContainElement(screen.getByRole('button', { name: 'Fazer Logout' }));
-      await user.click(screen.getByRole('button', { name: 'Fazer Logout' }));
-      expect(screen.getByText('Página de login')).toBeInTheDocument();
-      expect(localStorage.getItem('resolve-ai-auth-user')).toBeNull();
-      expect(localStorage.getItem('resolve-ai-occurrences')).toBe(
-        'dados preservados'
-      );
-    }
-  );
-
-  it('informa falha de logout na sidebar e mantém a sessão', async () => {
-    const session = JSON.stringify(mockUsers[0].id);
-    localStorage.setItem('resolve-ai-auth-user', session);
-    const user = userEvent.setup();
-    jest.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
-      throw new Error('Armazenamento indisponível');
-    });
-    jest.spyOn(console, 'error').mockImplementation(() => {});
-    render(
-      <MemoryRouter initialEntries={['/app/profile']}>
-        <AuthProvider>
-          <Routes>
-            <Route
-              path="/app/profile"
-              element={
-                <ProtectedRoute>
-                  <Profile />
-                </ProtectedRoute>
-              }
-            />
-            <Route path="/login" element={<p>Página de login</p>} />
-          </Routes>
-        </AuthProvider>
-      </MemoryRouter>
-    );
-    await user.click(screen.getByRole('button', { name: 'Fazer Logout' }));
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'Não foi possível encerrar a sessão'
-    );
-    expect(
-      screen.getByRole('heading', { name: 'Meu perfil' })
-    ).toBeInTheDocument();
-    expect(screen.queryByText('Página de login')).not.toBeInTheDocument();
-    expect(localStorage.getItem('resolve-ai-auth-user')).toBe(session);
-  });
-
   it('mantém a navegação ADMIN no perfil compartilhado', () => {
     render(
       <MemoryRouter initialEntries={['/app/profile']}>
-        <AuthProvider>
+        <Providers>
           <AppLayout role="admin">
             <p>Perfil</p>
           </AppLayout>
-        </AuthProvider>
+        </Providers>
       </MemoryRouter>
     );
 

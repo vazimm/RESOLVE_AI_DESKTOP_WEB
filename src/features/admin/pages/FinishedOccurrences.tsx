@@ -1,10 +1,6 @@
 import { useLocation, useNavigate } from 'react-router-dom';
-import { useOccurrence } from '@/app/providers';
 import { OccurrenceFilters } from '@/components/OccurrenceFilters';
-import { filterOccurrences } from '@/hooks/useOccurrenceFilters';
-import { getFinalizationEvent } from '@/utils/finalization';
-import { getCurrentResponsible } from '@/utils/responsibleUsers';
-import { isStatusFinal } from '@/utils/statusTransitions';
+import { useOccurrenceList } from '@/hooks/useOccurrences';
 import { OccurrenceTable } from '../components/OccurrenceTable';
 import { useAdminOccurrenceFilters } from '../hooks/useAdminOccurrenceFilters';
 import '@/styles/admin.css';
@@ -12,20 +8,9 @@ import '@/styles/admin.css';
 export default function FinishedOccurrences() {
   const navigate = useNavigate();
   const { search } = useLocation();
-  const { occurrences } = useOccurrence();
   const filters = useAdminOccurrenceFilters();
-  const filtered = filterOccurrences(
-    occurrences.filter((occurrence) => isStatusFinal(occurrence.status)),
-    filters.values,
-    {
-      getPeriodDate: (occurrence) =>
-        getFinalizationEvent(occurrence)?.timestamp,
-      getSearchValues: (occurrence) => [
-        occurrence.responsableId?.toString() ?? '',
-        getCurrentResponsible(occurrence)?.name ?? '',
-      ],
-    }
-  );
+  const list = useOccurrenceList('finished', filters.values);
+
   return (
     <div className="admin-container">
       <header className="admin-header">
@@ -44,7 +29,7 @@ export default function FinishedOccurrences() {
         allStatusesLabel="Todas"
       />
       <OccurrenceTable
-        occurrences={filtered}
+        list={list}
         actionLabel="Ver detalhes"
         onSelect={(occurrence) =>
           navigate({

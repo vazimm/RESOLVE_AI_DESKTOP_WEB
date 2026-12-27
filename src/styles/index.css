@@ -95,10 +95,6 @@ a:hover {
   background: transparent;
   text-align: left;
 }
-.app-logout-error {
-  margin: 10px 0 0;
-  overflow-wrap: anywhere;
-}
 .app-main {
   min-width: 0;
   flex: 1;
@@ -265,9 +261,13 @@ a:hover {
   border-color: #8eaff8;
 }
 
-.page-hidden,
-.admin-table tr.page-hidden {
-  display: none;
+.query-status {
+  padding: 40px 16px;
+  color: #7f8c8d;
+  text-align: center;
+}
+.query-status .btn {
+  margin-top: 12px;
 }
 .pagination {
   display: flex;

@@ -1,4 +1,5 @@
 import { useAuth } from '@/app/providers';
+import { Loading } from '@/components/Loading';
 import { signupSchema } from '@/schemas';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -13,12 +14,10 @@ export function Signup() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [localError, setLocalError] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrors({});
-    setLocalError(null);
 
     const result = signupSchema.safeParse({
       name,
@@ -38,10 +37,10 @@ export function Signup() {
     }
 
     try {
-      await signup(name, email, password, 'user');
+      await signup(result.data);
       navigate('/app/occurrences');
-    } catch (err) {
-      setLocalError(err instanceof Error ? err.message : 'Erro ao cadastrar');
+    } catch {
+      // A mensagem é exibida a partir do erro do AuthProvider.
     }
   };
 
@@ -61,11 +60,7 @@ export function Signup() {
         <p className="auth-subtitle">
           Comece a registrar e acompanhar ocorrências.
         </p>
-        <p className="auth-subtitle">
-          Cadastro simulado: a senha não é armazenada nem verificada.
-        </p>
 
-        {localError && <div className="error-banner">{localError}</div>}
         {authError && <div className="error-banner">{authError}</div>}
 
         <form onSubmit={handleSubmit}>
@@ -89,6 +84,7 @@ export function Signup() {
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              autoComplete="email"
               placeholder="seu@email.com"
               disabled={isLoading}
             />
@@ -102,6 +98,7 @@ export function Signup() {
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
+              autoComplete="new-password"
               placeholder="Sua senha (mín. 6 caracteres)"
               disabled={isLoading}
             />
@@ -117,6 +114,7 @@ export function Signup() {
               type="password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
+              autoComplete="new-password"
               placeholder="Confirme sua senha"
               disabled={isLoading}
             />
@@ -129,6 +127,7 @@ export function Signup() {
             {isLoading ? 'Cadastrando...' : 'Cadastrar'}
           </button>
         </form>
+        {isLoading && <Loading />}
 
         <p className="auth-footer">
           Já tem conta? <Link to="/login">Faça login</Link>

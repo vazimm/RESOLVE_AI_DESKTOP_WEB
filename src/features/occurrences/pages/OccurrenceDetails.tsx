@@ -1,13 +1,14 @@
-import { useAuth, useOccurrence } from '@/app/providers';
+import { QueryStatus } from '@/components/QueryStatus';
 import { StatusBadge } from '@/components/StatusBadge';
-import { getCurrentResponsible } from '@/utils/responsibleUsers';
+import { useOccurrence, useRefreshOccurrences } from '@/hooks/useOccurrences';
+import { addComment } from '@/services/api';
 import { commentSchema } from '@/schemas';
 import { HistoryTimeline } from '@/components/HistoryTimeline';
-import { hasEvaluation } from '@/utils/occurrenceRules';
+import { getRequesterName, hasEvaluation } from '@/utils/occurrenceRules';
 import { getCategoryLabel } from '@/utils/categories';
 import { isStatusFinal } from '@/utils/statusTransitions';
 import { formatOccurrenceId, parseOccurrenceId } from '@/utils/occurrenceId';
-import { UserStorage } from '@/utils/userStorage';
+import { getPriorityLabel } from '@/utils/priorityLabels';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import '@/styles/occurrences.css';
@@ -15,16 +16,18 @@ import '@/styles/occurrences.css';
 export default function OccurrenceDetails() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { user } = useAuth();
-  const { occurrences, addComment } = useOccurrence();
-
-  const occurrence = occurrences.find(
-    (o) => o.id === parseOccurrenceId(id) && o.createdById === user?.id
+  const { occurrence, notFound, error, refetch } = useOccurrence(
+    parseOccurrenceId(id)
   );
+  const refreshOccurrences = useRefreshOccurrences();
 
   const [commentText, setCommentText] = useState('');
   const [commentError, setCommentError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  if (!occurrence && !notFound) {
+    return <QueryStatus error={error} refetch={refetch} />;
+  }
 
   if (!occurrence) {
     return (
@@ -49,8 +52,6 @@ export default function OccurrenceDetails() {
     setIsSubmitting(true);
 
     try {
-      if (!user || !occurrence)
-        throw new Error('Usuário ou ocorrência não encontrado.');
       const validated = commentSchema.safeParse({ text: commentText });
       if (!validated.success) {
         setCommentError(
@@ -58,7 +59,8 @@ export default function OccurrenceDetails() {
         );
         return;
       }
-      await addComment(occurrence.id, validated.data.text, user);
+      await addComment(occurrence.id, validated.data.text);
+      await refreshOccurrences();
       setCommentText('');
     } catch (error) {
       setCommentError(
@@ -72,7 +74,7 @@ export default function OccurrenceDetails() {
   };
 
   const responsibleName = occurrence.responsableId
-    ? (getCurrentResponsible(occurrence)?.name ?? occurrence.responsableId)
+    ? (occurrence.responsableName ?? occurrence.responsableId)
     : undefined;
 
   return (
@@ -127,8 +129,7 @@ export default function OccurrenceDetails() {
           </div>
           <p>
             Registrada em: {occurrence.createdAt.toLocaleString('pt-BR')} por{' '}
-            {UserStorage.getUserById(occurrence.createdById)?.name ??
-              'Usuário indisponível'}
+            {getRequesterName(occurrence)}
           </p>
           {responsibleName && (
             <p>
@@ -168,7 +169,7 @@ export default function OccurrenceDetails() {
             </div>
             <div>
               <strong>Prioridade:</strong>
-              <p>{occurrence.priority ?? 'Não definida'}</p>
+              <p>{getPriorityLabel(occurrence.priority)}</p>
             </div>
           </div>
         </div>

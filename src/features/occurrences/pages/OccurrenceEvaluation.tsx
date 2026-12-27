@@ -1,5 +1,7 @@
-import { useAuth, useOccurrence } from '@/app/providers';
+import { QueryStatus } from '@/components/QueryStatus';
+import { useOccurrence, useRefreshOccurrences } from '@/hooks/useOccurrences';
 import { evaluationSchema } from '@/schemas';
+import { evaluateOccurrence } from '@/services/api';
 import '@/styles/occurrences.css';
 import { canEvaluateOccurrence, hasEvaluation } from '@/utils/occurrenceRules';
 import { parseOccurrenceId } from '@/utils/occurrenceId';
@@ -10,12 +12,10 @@ import { z } from 'zod';
 export default function OccurrenceEvaluation() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { user } = useAuth();
-  const { occurrences, evaluateOccurrence } = useOccurrence();
-
-  const occurrence = occurrences.find(
-    (o) => o.id === parseOccurrenceId(id) && o.createdById === user?.id
+  const { occurrence, notFound, error, refetch } = useOccurrence(
+    parseOccurrenceId(id)
   );
+  const refreshOccurrences = useRefreshOccurrences();
 
   const [formData, setFormData] = useState<z.infer<typeof evaluationSchema>>({
     rating: 5,
@@ -24,6 +24,10 @@ export default function OccurrenceEvaluation() {
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  if (!occurrence && !notFound) {
+    return <QueryStatus error={error} refetch={refetch} />;
+  }
 
   if (!occurrence) {
     return (
@@ -90,14 +94,12 @@ export default function OccurrenceEvaluation() {
 
     try {
       const validated = evaluationSchema.parse(formData);
-      if (!user || !occurrence)
-        throw new Error('Usuário ou ocorrência não encontrado.');
       await evaluateOccurrence(
         occurrence.id,
         validated.rating,
-        validated.comment,
-        user
+        validated.comment
       );
+      void refreshOccurrences();
       navigate('/app/history');
     } catch (error) {
       if (error instanceof z.ZodError) {

@@ -24,6 +24,11 @@ export interface SolutionUpdatedMetadata {
   newSolution?: string;
 }
 
+export interface ObservationUpdatedMetadata {
+  previousObservation: string | null;
+  newObservation: string | null;
+}
+
 export interface EvaluatedMetadata {
   rating: 1 | 2 | 3 | 4 | 5;
   comment?: string;
@@ -52,6 +57,7 @@ export type HistoryEvent = HistoryEventBase &
     | { type: 'assignee_assigned'; metadata: AssigneeAssignedMetadata }
     | { type: 'assignee_changed'; metadata: AssigneeChangedMetadata }
     | { type: 'solution_updated'; metadata: SolutionUpdatedMetadata }
+    | { type: 'observation_updated'; metadata: ObservationUpdatedMetadata }
     | { type: 'comment_added'; metadata: { comment: string } }
     | { type: 'evaluated'; metadata: EvaluatedMetadata }
   );
@@ -65,13 +71,16 @@ export interface Occurrence {
   priority: Priority | null;
   status: OccurrenceStatus;
   createdById: number;
+  createdByName?: string;
   createdAt: Date;
   responsableId: number | null;
+  responsableName?: string;
   solutionApplied?: string;
   history: HistoryEvent[];
   evaluated?: boolean;
   rating?: 1 | 2 | 3 | 4 | 5;
   evaluationComment?: string;
+  version: number; // Evita sobrescrever alterações de outra pessoa
 }
 
 export interface AttendanceChanges {
@@ -82,8 +91,25 @@ export interface AttendanceChanges {
   cancellationReason?: string;
 }
 
-export interface SaveAttendanceResult {
-  success: boolean;
-  error?: string;
-  changed: boolean;
+export interface OccurrencePage {
+  items: Occurrence[];
+  total: number;
+  totalPages: number;
+}
+
+export interface RequesterSummary {
+  recent: Occurrence[];
+  open: number;
+  inProgress: number;
+  finished: number;
+}
+
+export interface Statistics {
+  total: number;
+  open: number;
+  byStatus: Record<OccurrenceStatus, number>;
+  byPriority: Record<Priority, number>;
+  evaluated: number;
+  completionRate: number;
+  averageRating: string;
 }

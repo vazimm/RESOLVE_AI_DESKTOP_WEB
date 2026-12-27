@@ -1,12 +1,12 @@
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { useOccurrence } from '@/app/providers';
 import { HistoryTimeline } from '@/components/HistoryTimeline';
+import { QueryStatus } from '@/components/QueryStatus';
 import { StatusBadge } from '@/components/StatusBadge';
+import { useOccurrence } from '@/hooks/useOccurrences';
 import { getCategoryLabel } from '@/utils/categories';
 import { getFinalizationEvent } from '@/utils/finalization';
 import { formatOccurrenceId, parseOccurrenceId } from '@/utils/occurrenceId';
 import { priorityLabels } from '@/utils/priorityLabels';
-import { getCurrentResponsible } from '@/utils/responsibleUsers';
 import { isStatusFinal } from '@/utils/statusTransitions';
 import '@/styles/admin.css';
 
@@ -14,12 +14,14 @@ export default function FinishedOccurrenceDetails() {
   const { id } = useParams<{ id: string }>();
   const { search } = useLocation();
   const navigate = useNavigate();
-  const { occurrences } = useOccurrence();
-  const occurrence = occurrences.find(
-    (item) => item.id === parseOccurrenceId(id)
+  const { occurrence, notFound, error, refetch } = useOccurrence(
+    parseOccurrenceId(id)
   );
   const back = () =>
     navigate({ pathname: '/admin/occurrences/finished', search });
+  if (!occurrence && !notFound) {
+    return <QueryStatus error={error} refetch={refetch} />;
+  }
   if (!occurrence || !isStatusFinal(occurrence.status)) {
     return (
       <div className="admin-container">
@@ -65,8 +67,7 @@ export default function FinishedOccurrenceDetails() {
           <p>
             Responsável:{' '}
             {occurrence.responsableId
-              ? (getCurrentResponsible(occurrence)?.name ??
-                occurrence.responsableId)
+              ? (occurrence.responsableName ?? occurrence.responsableId)
               : 'Não atribuído'}
           </p>
           <p>Data de criação: {occurrence.createdAt.toLocaleString('pt-BR')}</p>

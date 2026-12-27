@@ -1,10 +1,10 @@
-import { useOccurrence } from '@/app/providers';
+import { QueryStatus } from '@/components/QueryStatus';
 import { StatusBadge } from '@/components/StatusBadge';
 import '@/styles/admin.css';
 import type { Priority } from '@/types';
 import { formatOccurrenceId } from '@/utils/occurrenceId';
+import { useRecentOccurrences, useStatistics } from '@/hooks/useOccurrences';
 import { useNavigate } from 'react-router-dom';
-import { getOccurrenceStats } from '../occurrenceStats';
 
 const priorityLabels: Record<Priority, string> = {
   baixa: 'baixa',
@@ -15,12 +15,10 @@ const priorityLabels: Record<Priority, string> = {
 
 export default function AdminDashboard() {
   const navigate = useNavigate();
-  const { occurrences } = useOccurrence();
+  const { data: stats, error, refetch } = useStatistics();
+  const recent = useRecentOccurrences(3);
 
-  const stats = getOccurrenceStats(occurrences);
-  const recentOccurrences = [...occurrences]
-    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
-    .slice(0, 3);
+  if (!stats) return <QueryStatus error={error} refetch={refetch} />;
 
   return (
     <div className="admin-container admin-dashboard">
@@ -42,9 +40,7 @@ export default function AdminDashboard() {
         </div>
         <div className="stat-card">
           <h3>Abertas</h3>
-          <div className="stat-value">
-            {stats.byStatus.analise_pendente + stats.byStatus.em_analise}
-          </div>
+          <div className="stat-value">{stats.open}</div>
           <p className="dashboard-stat-detail">
             Análise pendente: {stats.byStatus.analise_pendente} · Em análise:{' '}
             {stats.byStatus.em_analise}
@@ -64,11 +60,13 @@ export default function AdminDashboard() {
         aria-labelledby="dashboard-recent-title"
       >
         <h2 id="dashboard-recent-title">Ocorrências recentes</h2>
-        {recentOccurrences.length === 0 ? (
+        {!recent.data ? (
+          <QueryStatus error={recent.error} refetch={recent.refetch} />
+        ) : recent.data.length === 0 ? (
           <p>Nenhuma ocorrência registrada.</p>
         ) : (
           <div className="dashboard-recent-list">
-            {recentOccurrences.map((occurrence) => (
+            {recent.data.map((occurrence) => (
               <article className="dashboard-recent-item" key={occurrence.id}>
                 <div>
                   <h3>{occurrence.title}</h3>
